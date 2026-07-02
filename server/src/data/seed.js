@@ -187,13 +187,15 @@ function generate() {
           }
         });
 
-        // invoice per student (mix paid/pending)
+        // tuition invoice (mix paid/pending)
         const paid = s % 2 === 0;
         const invId = id("inv");
         ins.invoices.run({ id: invId, studentId: sid, planId: plan.id, collegeId: college.id, departmentId: dept.id, title: plan.name, amount: plan.amount, dueDate: "2026-08-01", status: paid ? "paid" : "pending" });
         if (paid) {
           ins.payments.run({ id: id("pay"), invoiceId: invId, studentId: sid, amount: plan.amount, method: "card", paidAt: "2026-06-20", reference: `TXN${String(studentSeq).padStart(6, "0")}` });
         }
+        // examination fee — always pending, so the Pay flow is demoable for everyone
+        ins.invoices.run({ id: id("inv"), studentId: sid, planId: plan.id, collegeId: college.id, departmentId: dept.id, title: "Examination Fee 2026", amount: 2500, dueDate: "2026-08-15", status: "pending" });
       }
 
       ins.notices.run({ id: id("notice"), scope: "department", universityId: null, collegeId: college.id, departmentId: dept.id, title: `${d.name}: Mid-semester exams schedule released`, body: "Mid-semester examinations begin next Monday. Check the timetable on the notice board.", date: `2026-0${(di % 6) + 1}-1${di}`, author: "HOD Office" });

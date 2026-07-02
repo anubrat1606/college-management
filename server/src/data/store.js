@@ -133,6 +133,81 @@ export const getStudentAttendanceSessions = (studentId) =>
     studentId
   );
 
+// ---- fees & finance (Phase D) ----
+export const getStudentInvoices = (studentId) =>
+  all(
+    `SELECT i.*, p.id AS paymentId, p.reference AS paymentRef
+     FROM invoices i LEFT JOIN payments p ON p.invoiceId = i.id
+     WHERE i.studentId = ? ORDER BY i.status, i.dueDate`,
+    studentId
+  );
+
+export const getInvoice = (id) => get("SELECT * FROM invoices WHERE id = ?", id);
+export const getPayment = (id) => get("SELECT * FROM payments WHERE id = ?", id);
+
+export const payInvoice = (invoiceId, { method = "card" } = {}) => {
+  const inv = getInvoice(invoiceId);
+  if (!inv || inv.status === "paid") return null;
+  const paymentId = `pay_${nanoid(8)}`;
+  const reference = `TXN${nanoid(10).toUpperCase()}`;
+  const tx = db.transaction(() => {
+    run("UPDATE invoices SET status = 'paid' WHERE id = ?", invoiceId);
+    run("INSERT INTO payments (id, invoiceId, studentId, amount, method, paidAt, reference) VALUES (?,?,?,?,?,?,?)",
+      paymentId, invoiceId, inv.studentId, inv.amount, method, new Date().toISOString().slice(0, 10), reference);
+  });
+  tx();
+  return getPayment(paymentId);
+};
+
+// role-scoped finance rollup
+export const financeSummary = (scope) => {
+  let where = "";
+  const params = [];
+  if (scope.role === "college") { where = "WHERE collegeId = ?"; params.push(scope.collegeId); }
+  if (scope.role === "hod") { where = "WHERE departmentId = ?"; params.push(scope.departmentId); }
+  const invoices = all(`SELECT * FROM invoices ${where}`, ...params);
+  const collected = invoices.filter((i) => i.status === "paid").reduce((a, i) => a + i.amount, 0);
+  const pending = invoices.filter((i) => i.status !== "paid").reduce((a, i) => a + i.amount, 0);
+
+  // breakdown by college (university) or by department (college)
+  let breakdown = [];
+  if (scope.role === "university") {
+    breakdown = all(`
+      SELECT c.code AS name, c.name AS fullName,
+             SUM(CASE WHEN i.status='paid' THEN i.amount ELSE 0 END) AS collected,
+             SUM(CASE WHEN i.status!='paid' THEN i.amount ELSE 0 END) AS pending
+      FROM invoices i JOIN colleges c ON c.id = i.collegeId GROUP BY c.id ORDER BY collected DESC`);
+  } else if (scope.role === "college") {
+    breakdown = all(`
+      SELECT d.code AS name, d.name AS fullName,
+             SUM(CASE WHEN i.status='paid' THEN i.amount ELSE 0 END) AS collected,
+             SUM(CASE WHEN i.status!='paid' THEN i.amount ELSE 0 END) AS pending
+      FROM invoices i JOIN departments d ON d.id = i.departmentId WHERE i.collegeId = ? GROUP BY d.id`, scope.collegeId);
+  }
+
+  return {
+    collected,
+    pending,
+    total: collected + pending,
+    invoiceCount: invoices.length,
+    paidCount: invoices.filter((i) => i.status === "paid").length,
+    breakdown,
+  };
+};
+
+// scoped invoice list with student name (admin views)
+export const listInvoices = (scope) => {
+  let where = "";
+  const params = [];
+  if (scope.role === "college") { where = "WHERE i.collegeId = ?"; params.push(scope.collegeId); }
+  if (scope.role === "hod") { where = "WHERE i.departmentId = ?"; params.push(scope.departmentId); }
+  return all(
+    `SELECT i.*, u.name AS studentName, u.rollNo AS studentRoll
+     FROM invoices i JOIN users u ON u.id = i.studentId ${where} ORDER BY i.status, i.dueDate`,
+    ...params
+  );
+};
+
 // ---- exams & marks (Phase C) ----
 export const listCourseExams = (courseId) =>
   all("SELECT * FROM exams WHERE courseId = ? ORDER BY date", courseId);

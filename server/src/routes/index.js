@@ -11,6 +11,7 @@ import * as courses from "../controllers/coursesController.js";
 import * as academics from "../controllers/academicsController.js";
 import * as attendance from "../controllers/attendanceController.js";
 import * as exams from "../controllers/examsController.js";
+import * as finance from "../controllers/financeController.js";
 import * as notices from "../controllers/noticesController.js";
 
 const router = Router();
@@ -71,6 +72,13 @@ router.post("/exams/:examId/marks", requireRole("hod", "faculty"), exams.saveMar
 router.get("/me/exam-marks", requireRole("student"), exams.myMarks);
 router.get("/me/marksheet.pdf", requireRole("student"), exams.myMarksheet);
 router.get("/students/:id/marksheet.pdf", requireRole("university", "college", "hod"), exams.studentMarksheet);
+
+// Fees & Finance (Phase D)
+router.get("/me/invoices", requireRole("student"), finance.myInvoices);
+router.post("/invoices/:id/pay", requireRole("student"), finance.pay);
+router.get("/payments/:id/receipt.pdf", requireRole("student", "college", "university"), finance.receipt);
+router.get("/finance", requireRole("university", "college", "hod"), finance.summary);
+router.get("/invoices", requireRole("university", "college"), finance.invoices);
 
 // Notices — everyone (scoped)
 router.get("/notices", notices.list);

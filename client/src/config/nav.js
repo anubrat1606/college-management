@@ -10,6 +10,7 @@ import {
   CalendarDays,
   Bell,
   BarChart3,
+  Wallet,
 } from "lucide-react";
 
 // Role-aware navigation — drives the sidebar and enforces which links appear.
@@ -18,6 +19,7 @@ export const NAV = {
     { to: "/university", label: "Dashboard", icon: LayoutDashboard, end: true },
     { to: "/university/colleges", label: "Colleges", icon: Building2 },
     { to: "/university/analytics", label: "Analytics", icon: BarChart3 },
+    { to: "/university/finance", label: "Finance", icon: Wallet },
     { to: "/university/notices", label: "Notices", icon: Bell },
   ],
   college: [
@@ -25,6 +27,7 @@ export const NAV = {
     { to: "/college/departments", label: "Departments", icon: Layers },
     { to: "/college/faculty", label: "Faculty", icon: Users },
     { to: "/college/students", label: "Students", icon: GraduationCap },
+    { to: "/college/finance", label: "Finance", icon: Wallet },
     { to: "/college/notices", label: "Notices", icon: Bell },
   ],
   hod: [
@@ -47,6 +50,7 @@ export const NAV = {
     { to: "/student/courses", label: "My Courses", icon: BookOpen },
     { to: "/student/attendance", label: "Attendance", icon: ClipboardCheck },
     { to: "/student/results", label: "Results", icon: Award },
+    { to: "/student/fees", label: "Fees", icon: Wallet },
     { to: "/student/timetable", label: "Timetable", icon: CalendarDays },
     { to: "/student/notices", label: "Notices", icon: Bell },
   ],
