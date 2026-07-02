@@ -5,6 +5,7 @@ import {
   createAttendanceSession,
   getStudentAttendanceSessions,
   getCourse as courseById,
+  logActivity,
 } from "../data/store.js";
 
 // faculty may only touch their own courses; HOD their department
@@ -46,6 +47,7 @@ export function takeAttendance(req, res) {
     topic,
     records,
   });
+  logActivity(req.user, "marked attendance", `${course.code} · ${date}`);
   res.status(201).json(session);
 }
 

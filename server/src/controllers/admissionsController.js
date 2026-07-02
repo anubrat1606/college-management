@@ -6,6 +6,7 @@ import {
   rejectApplication,
   listColleges,
   getCollege,
+  logActivity,
 } from "../data/store.js";
 
 // GET /api/admissions/colleges — public: colleges to apply to
@@ -43,6 +44,7 @@ export function approve(req, res) {
   if (!assertScope(req, res, app)) return;
   if (app.status !== "pending") return res.status(400).json({ error: "Already processed" });
   const result = approveApplication(app.id);
+  logActivity(req.user, "approved an admission", app.name);
   res.json({ ok: true, ...result });
 }
 

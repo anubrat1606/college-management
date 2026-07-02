@@ -305,6 +305,67 @@ export const updateCourse = (id, data) => {
 };
 export const deleteCourse = (id) => run("DELETE FROM courses WHERE id=?", id).changes > 0;
 
+// ---- notifications & activity (Phase F) ----
+export const listNotifications = (userId) =>
+  all("SELECT * FROM notifications WHERE userId = ? ORDER BY read ASC, createdAt DESC", userId);
+
+export const unreadCount = (userId) =>
+  get("SELECT COUNT(*) AS n FROM notifications WHERE userId = ? AND read = 0", userId).n;
+
+export const markNotificationRead = (id, userId) =>
+  run("UPDATE notifications SET read = 1 WHERE id = ? AND userId = ?", id, userId).changes > 0;
+
+export const markAllNotificationsRead = (userId) =>
+  run("UPDATE notifications SET read = 1 WHERE userId = ?", userId).changes;
+
+export const createNotification = (userId, text, link) =>
+  run("INSERT INTO notifications (id, userId, text, link, read, createdAt) VALUES (?,?,?,?,0,?)",
+    `ntf_${nanoid(8)}`, userId, text, link || null, new Date().toISOString().slice(0, 10));
+
+// record an activity-log entry (fire-and-forget from controllers)
+export const logActivity = (actor, action, entity) =>
+  run(
+    "INSERT INTO activity_log (id, actorId, actorName, role, action, entity, collegeId, departmentId, at) VALUES (?,?,?,?,?,?,?,?,?)",
+    `act_${nanoid(8)}`, actor.id, actor.name || null, actor.role, action, entity || null,
+    actor.collegeId || null, actor.departmentId || null, new Date().toISOString()
+  );
+
+export const listActivity = (scope, limit = 50) => {
+  let where = "";
+  const params = [];
+  if (scope.role === "college") { where = "WHERE collegeId = ?"; params.push(scope.collegeId); }
+  if (scope.role === "hod") { where = "WHERE departmentId = ?"; params.push(scope.departmentId); }
+  return all(`SELECT * FROM activity_log ${where} ORDER BY at DESC LIMIT ?`, ...params, limit);
+};
+
+// ---- notice authoring (Phase F) ----
+export const createNotice = (data) => {
+  const id = `notice_${nanoid(6)}`;
+  run("INSERT INTO notices (id, scope, universityId, collegeId, departmentId, title, body, date, author) VALUES (?,?,?,?,?,?,?,?,?)",
+    id, data.scope, data.universityId || null, data.collegeId || null, data.departmentId || null,
+    data.title, data.body || null, new Date().toISOString().slice(0, 10), data.author || null);
+  return get("SELECT * FROM notices WHERE id = ?", id);
+};
+
+// user ids targeted by a notice scope — for fanning out notifications
+export const usersInScope = ({ scope, collegeId, departmentId }) => {
+  if (scope === "university") return all("SELECT id FROM users").map((u) => u.id);
+  if (scope === "college") return all("SELECT id FROM users WHERE collegeId = ?", collegeId).map((u) => u.id);
+  if (scope === "department") return all("SELECT id FROM users WHERE departmentId = ?", departmentId).map((u) => u.id);
+  return [];
+};
+
+// ---- profile (Phase F) ----
+export const updatePassword = (userId, newHash) =>
+  run("UPDATE users SET passwordHash = ? WHERE id = ?", newHash, userId).changes > 0;
+
+export const updateProfile = (userId, { name }) => {
+  const u = findUserById(userId);
+  if (!u) return null;
+  run("UPDATE users SET name = ? WHERE id = ?", name || u.name, userId);
+  return publicUser(findUserById(userId));
+};
+
 // ---- admissions (Phase E) ----
 export const createApplication = (data) => {
   const id = `app_${nanoid(6)}`;

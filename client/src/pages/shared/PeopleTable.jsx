@@ -10,7 +10,7 @@ export default function PeopleTable({ kind, title, subtitle }) {
   const isStudents = kind === "students";
 
   const columns = [
-    { key: "name", header: "Name", render: (r) => (
+    { key: "name", header: "Name", sortable: true, sortValue: (r) => r.name, render: (r) => (
       <div className="flex items-center gap-3">
         <span className="grid h-9 w-9 place-items-center rounded-full bg-secondary/15 text-secondary text-xs font-semibold">{initials(r.name)}</span>
         <div><p className="font-medium">{r.name}</p><p className="text-xs text-muted-fg">{r.email}</p></div>
@@ -32,7 +32,14 @@ export default function PeopleTable({ kind, title, subtitle }) {
         {loading ? (
           <div className="space-y-2 p-5">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-12" />)}</div>
         ) : (
-          <DataTable columns={columns} rows={data} empty={{ title: `No ${kind} found`, icon: isStudents ? GraduationCap : Users }} />
+          <DataTable
+            columns={columns}
+            rows={data}
+            searchable
+            pageSize={8}
+            searchPlaceholder={`Search ${kind} by name, email${isStudents ? ", roll no" : ""}…`}
+            empty={{ title: `No ${kind} found`, icon: isStudents ? GraduationCap : Users }}
+          />
         )}
       </Card>
     </div>

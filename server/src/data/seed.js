@@ -71,6 +71,7 @@ prep("assignments", ["id", "courseId", "departmentId", "facultyId", "title", "de
 prep("submissions", ["id", "assignmentId", "studentId", "text", "submittedAt", "grade", "feedback"]);
 prep("notices", ["id", "scope", "universityId", "collegeId", "departmentId", "title", "body", "date", "author"]);
 prep("notifications", ["id", "userId", "text", "link", "read", "createdAt"]);
+prep("activity_log", ["id", "actorId", "actorName", "role", "action", "entity", "collegeId", "departmentId", "at"]);
 
 const U = (row) => ins.users.run({ title: null, rollNo: null, semester: null, admissionYear: null, ...row });
 
@@ -217,6 +218,24 @@ function generate() {
   const uniAdmin = db.prepare("SELECT id FROM users WHERE role='university' LIMIT 1").get().id;
   ins.notifications.run({ id: id("ntf"), userId: uniAdmin, text: "4 new admission applications are pending review.", link: "/university/admissions", read: 0, createdAt: "2026-06-25" });
   ins.notifications.run({ id: id("ntf"), userId: uniAdmin, text: "Welcome to CampusOS.", link: "/university", read: 1, createdAt: "2026-06-01" });
+
+  // notifications + activity for other demo roles
+  const demoCollege = db.prepare("SELECT id, collegeId FROM users WHERE email='college@campus.edu'").get();
+  const demoHod = db.prepare("SELECT id, collegeId, departmentId FROM users WHERE email='hod@campus.edu'").get();
+  const demoFaculty = db.prepare("SELECT id, collegeId, departmentId FROM users WHERE email='faculty@campus.edu'").get();
+  const demoStudent = db.prepare("SELECT id FROM users WHERE email='student@campus.edu'").get();
+  ins.notifications.run({ id: id("ntf"), userId: demoCollege.id, text: "5 admission applications await review.", link: "/college/admissions", read: 0, createdAt: "2026-06-25" });
+  ins.notifications.run({ id: id("ntf"), userId: demoHod.id, text: "Mid-semester exam marks are due this week.", link: "/hod/results", read: 0, createdAt: "2026-06-22" });
+  ins.notifications.run({ id: id("ntf"), userId: demoStudent.id, text: "You have an outstanding Examination Fee.", link: "/student/fees", read: 0, createdAt: "2026-06-20" });
+
+  const acts = [
+    { actor: uniAdmin, name: "Dr. Anubrat Mishra", role: "university", action: "reviewed college enrolment", entity: "System report", cid: null, did: null, at: "2026-06-28T09:15:00Z" },
+    { actor: demoCollege.id, name: "College Admin", role: "college", action: "approved an admission", entity: "New applicant", cid: demoCollege.collegeId, did: null, at: "2026-06-27T14:02:00Z" },
+    { actor: demoHod.id, name: "HOD", role: "hod", action: "scheduled an exam", entity: "CSE101 Final", cid: demoHod.collegeId, did: demoHod.departmentId, at: "2026-06-26T11:40:00Z" },
+    { actor: demoFaculty.id, name: "Faculty", role: "faculty", action: "marked attendance", entity: "CSE101 · 2026-06-25", cid: demoFaculty.collegeId, did: demoFaculty.departmentId, at: "2026-06-25T10:05:00Z" },
+    { actor: demoFaculty.id, name: "Faculty", role: "faculty", action: "graded submissions", entity: "Data Structures: Problem Set", cid: demoFaculty.collegeId, did: demoFaculty.departmentId, at: "2026-06-24T16:20:00Z" },
+  ];
+  acts.forEach((a) => ins.activity_log.run({ id: id("act"), actorId: a.actor, actorName: a.name, role: a.role, action: a.action, entity: a.entity, collegeId: a.cid, departmentId: a.did, at: a.at }));
 }
 
 export function seedIfEmpty() {

@@ -6,6 +6,7 @@ import { useTheme } from "../../lib/useTheme.js";
 import { NAV } from "../../config/nav.js";
 import { initials, roleLabel } from "../../lib/format.js";
 import { Badge } from "../ui/index.jsx";
+import NotificationBell from "./NotificationBell.jsx";
 
 export default function DashboardShell() {
   const { user, logout } = useAuth();
@@ -57,7 +58,13 @@ export default function DashboardShell() {
       </nav>
 
       <div className="border-t border-border p-3">
-        <div className="flex items-center gap-3 rounded-lg px-2 py-2">
+        <NavLink
+          to={`/${user.role}/profile`}
+          onClick={() => setOpen(false)}
+          className={({ isActive }) =>
+            `flex items-center gap-3 rounded-lg px-2 py-2 transition-colors ${isActive ? "bg-muted" : "hover:bg-muted"}`
+          }
+        >
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-secondary/15 text-secondary text-sm font-semibold">
             {initials(user.name)}
           </span>
@@ -65,7 +72,7 @@ export default function DashboardShell() {
             <p className="truncate text-sm font-medium">{user.name}</p>
             <p className="truncate text-xs text-muted-fg">{roleLabel[user.role]}</p>
           </div>
-        </div>
+        </NavLink>
       </div>
     </div>
   );
@@ -105,6 +112,7 @@ export default function DashboardShell() {
           </div>
 
           <div className="flex items-center gap-2">
+            <NotificationBell />
             <button
               onClick={toggle}
               className="rounded-lg p-2 text-muted-fg hover:bg-muted focus-ring cursor-pointer"

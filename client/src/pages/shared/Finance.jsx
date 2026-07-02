@@ -55,7 +55,7 @@ export default function Finance() {
         {invLoading ? (
           <div className="space-y-2 p-5">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-12" />)}</div>
         ) : (
-          <DataTable columns={columns} rows={invoices} empty={{ title: "No invoices" }} />
+          <DataTable columns={columns} rows={invoices} searchable pageSize={10} searchPlaceholder="Search by student, roll no, status…" empty={{ title: "No invoices" }} />
         )}
       </Card>
     </div>

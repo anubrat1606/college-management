@@ -33,6 +33,8 @@ import NoticesPage from "./pages/shared/NoticesPage.jsx";
 import PeopleTable from "./pages/shared/PeopleTable.jsx";
 import Finance from "./pages/shared/Finance.jsx";
 import Admissions from "./pages/shared/Admissions.jsx";
+import Profile from "./pages/shared/Profile.jsx";
+import Activity from "./pages/shared/Activity.jsx";
 
 // wraps a role's section in the shell + guard
 const Section = ({ role }) => (
@@ -58,6 +60,8 @@ export default function App() {
           <Route path="finance" element={<Finance />} />
           <Route path="admissions" element={<Admissions />} />
           <Route path="notices" element={<NoticesPage />} />
+          <Route path="activity" element={<Activity />} />
+          <Route path="profile" element={<Profile />} />
         </Route>
 
         {/* College */}
@@ -69,6 +73,8 @@ export default function App() {
           <Route path="finance" element={<Finance />} />
           <Route path="admissions" element={<Admissions />} />
           <Route path="notices" element={<NoticesPage />} />
+          <Route path="activity" element={<Activity />} />
+          <Route path="profile" element={<Profile />} />
         </Route>
 
         {/* HOD */}
@@ -79,6 +85,8 @@ export default function App() {
           <Route path="students" element={<PeopleTable kind="students" title="Department Students" subtitle="Students in your department." />} />
           <Route path="exams" element={<Exams />} />
           <Route path="results" element={<HodResults />} />
+          <Route path="activity" element={<Activity />} />
+          <Route path="profile" element={<Profile />} />
         </Route>
 
         {/* Faculty */}
@@ -89,6 +97,7 @@ export default function App() {
           <Route path="assignments" element={<FacultyAssignments />} />
           <Route path="courses" element={<FacultyCourses />} />
           <Route path="students" element={<PeopleTable kind="students" title="My Students" subtitle="Students across the courses you teach." />} />
+          <Route path="profile" element={<Profile />} />
         </Route>
 
         {/* Student */}
@@ -101,6 +110,7 @@ export default function App() {
           <Route path="assignments" element={<StudentAssignments />} />
           <Route path="timetable" element={<Timetable />} />
           <Route path="notices" element={<NoticesPage />} />
+          <Route path="profile" element={<Profile />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -1,7 +1,16 @@
-import { Bell, Building2, Layers, GraduationCap } from "lucide-react";
+import { useState } from "react";
+import { Bell, Building2, Layers, GraduationCap, Plus } from "lucide-react";
 import { useFetch } from "../../lib/useFetch.js";
+import api from "../../lib/api.js";
 import PageHeader from "../../components/ui/PageHeader.jsx";
-import { Card, Skeleton, EmptyState, Badge } from "../../components/ui/index.jsx";
+import { Card, Skeleton, EmptyState, Badge, Button, Modal, Field, useToast } from "../../components/ui/index.jsx";
+import { useAuth } from "../../context/AuthContext.jsx";
+
+const SCOPE_BY_ROLE = {
+  university: { scope: "university", label: "Everyone (University-wide)" },
+  college: { scope: "college", label: "My College" },
+  hod: { scope: "department", label: "My Department" },
+};
 
 const SCOPE_META = {
   university: { icon: Building2, tone: "primary", label: "University" },
@@ -10,11 +19,36 @@ const SCOPE_META = {
 };
 
 export default function NoticesPage() {
-  const { data, loading } = useFetch("/notices");
+  const { data, loading, refetch } = useFetch("/notices");
+  const { user } = useAuth();
+  const { push } = useToast();
+  const authoring = SCOPE_BY_ROLE[user.role];
+  const [modal, setModal] = useState(false);
+  const [form, setForm] = useState({ title: "", body: "" });
+  const [saving, setSaving] = useState(false);
+
+  const publish = async () => {
+    setSaving(true);
+    try {
+      const { data: r } = await api.post("/notices", { ...form, scope: authoring.scope });
+      push(`Notice published to ${r.notified} people`);
+      setModal(false);
+      setForm({ title: "", body: "" });
+      refetch();
+    } catch (e) {
+      push(e.response?.data?.error || "Failed", "destructive");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <div>
-      <PageHeader title="Notices & Announcements" subtitle="Everything relevant to you, newest first." />
+      <PageHeader
+        title="Notices & Announcements"
+        subtitle="Everything relevant to you, newest first."
+        action={authoring && <Button onClick={() => setModal(true)}><Plus size={16} /> New Notice</Button>}
+      />
       {loading ? (
         <div className="space-y-3">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-24" />)}</div>
       ) : !data?.length ? (
@@ -41,6 +75,24 @@ export default function NoticesPage() {
             );
           })}
         </div>
+      )}
+
+      {authoring && (
+        <Modal open={modal} onClose={() => setModal(false)} title="Publish Notice"
+          footer={<><Button variant="outline" onClick={() => setModal(false)}>Cancel</Button>
+            <Button onClick={publish} disabled={saving || !form.title}>{saving ? "Publishing…" : "Publish"}</Button></>}>
+          <div className="space-y-4">
+            <div className="rounded-lg bg-muted px-3 py-2 text-sm">
+              Audience: <span className="font-medium">{authoring.label}</span>
+            </div>
+            <Field label="Title" id="ntitle" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Library closed on Friday" />
+            <div className="space-y-1.5">
+              <label htmlFor="nbody" className="text-sm font-medium">Message</label>
+              <textarea id="nbody" rows={4} value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })}
+                className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm focus-ring" placeholder="Write your announcement…" />
+            </div>
+          </div>
+        </Modal>
       )}
     </div>
   );

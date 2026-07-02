@@ -1,5 +1,5 @@
-import { createContext, useContext, useState, useCallback, useEffect } from "react";
-import { X, Inbox, Check, AlertCircle } from "lucide-react";
+import { createContext, useContext, useState, useCallback, useEffect, useMemo } from "react";
+import { X, Inbox, Check, AlertCircle, Search, ChevronUp, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 
 // ---------- Button ----------
 export function Button({ variant = "primary", size = "md", className = "", children, ...props }) {
@@ -72,32 +72,117 @@ export function EmptyState({ title = "Nothing here yet", hint, icon: Icon = Inbo
 }
 
 // ---------- DataTable ----------
-export function DataTable({ columns, rows, empty }) {
+// Optional: searchable (adds a search box), pageSize (client pagination),
+// and per-column `sortable` + `sortValue(row)` for sortable headers.
+export function DataTable({ columns, rows, empty, searchable = false, pageSize, searchPlaceholder = "Search…" }) {
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState({ key: null, dir: "asc" });
+  const [page, setPage] = useState(0);
+
+  const filtered = useMemo(() => {
+    let out = rows || [];
+    if (searchable && query.trim()) {
+      const q = query.toLowerCase();
+      out = out.filter((r) =>
+        Object.values(r).some((v) => v != null && typeof v !== "object" && String(v).toLowerCase().includes(q))
+      );
+    }
+    if (sort.key) {
+      const col = columns.find((c) => c.key === sort.key);
+      const val = (r) => (col?.sortValue ? col.sortValue(r) : r[sort.key]);
+      out = [...out].sort((a, b) => {
+        const av = val(a), bv = val(b);
+        if (av == null) return 1;
+        if (bv == null) return -1;
+        const cmp = typeof av === "number" && typeof bv === "number" ? av - bv : String(av).localeCompare(String(bv));
+        return sort.dir === "asc" ? cmp : -cmp;
+      });
+    }
+    return out;
+  }, [rows, query, sort, columns, searchable]);
+
+  const paged = useMemo(() => {
+    if (!pageSize) return filtered;
+    return filtered.slice(page * pageSize, page * pageSize + pageSize);
+  }, [filtered, page, pageSize]);
+
+  const pageCount = pageSize ? Math.ceil(filtered.length / pageSize) : 1;
+  useEffect(() => { setPage(0); }, [query, sort]);
+
+  const toggleSort = (key) =>
+    setSort((s) => (s.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: "asc" }));
+
   if (!rows?.length) return <EmptyState {...(empty || {})} />;
+
   return (
-    <div className="overflow-x-auto rounded-xl border border-border">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b border-border bg-muted/60 text-left text-xs uppercase tracking-wide text-muted-fg">
-            {columns.map((c) => (
-              <th key={c.key} className={`px-4 py-3 font-semibold ${c.align === "right" ? "text-right" : ""}`}>
-                {c.header}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, i) => (
-            <tr key={row.id || i} className="border-b border-border/70 last:border-0 transition-colors hover:bg-muted/50">
-              {columns.map((c) => (
-                <td key={c.key} className={`px-4 py-3 ${c.align === "right" ? "text-right" : ""} ${c.mono ? "tabular" : ""}`}>
-                  {c.render ? c.render(row) : row[c.key]}
-                </td>
-              ))}
+    <div>
+      {searchable && (
+        <div className="relative border-b border-border p-3">
+          <Search size={16} className="pointer-events-none absolute left-6 top-1/2 -translate-y-1/2 text-muted-fg" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={searchPlaceholder}
+            className="h-10 w-full rounded-lg border border-border bg-surface pl-10 pr-3 text-sm focus-ring"
+            aria-label="Search table"
+          />
+        </div>
+      )}
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-border bg-muted/60 text-left text-xs uppercase tracking-wide text-muted-fg">
+              {columns.map((c) => {
+                const active = sort.key === c.key;
+                return (
+                  <th
+                    key={c.key}
+                    aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
+                    className={`px-4 py-3 font-semibold ${c.align === "right" ? "text-right" : ""} ${c.sortable ? "cursor-pointer select-none hover:text-foreground" : ""}`}
+                    onClick={c.sortable ? () => toggleSort(c.key) : undefined}
+                  >
+                    <span className={`inline-flex items-center gap-1 ${c.align === "right" ? "flex-row-reverse" : ""}`}>
+                      {c.header}
+                      {c.sortable && active && (sort.dir === "asc" ? <ChevronUp size={13} /> : <ChevronDown size={13} />)}
+                    </span>
+                  </th>
+                );
+              })}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {paged.map((row, i) => (
+              <tr key={row.id || i} className="border-b border-border/70 last:border-0 transition-colors hover:bg-muted/50">
+                {columns.map((c) => (
+                  <td key={c.key} className={`px-4 py-3 ${c.align === "right" ? "text-right" : ""} ${c.mono ? "tabular" : ""}`}>
+                    {c.render ? c.render(row) : row[c.key]}
+                  </td>
+                ))}
+              </tr>
+            ))}
+            {!paged.length && (
+              <tr><td colSpan={columns.length} className="px-4 py-10 text-center text-sm text-muted-fg">No matches for “{query}”.</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+      {pageSize && pageCount > 1 && (
+        <div className="flex items-center justify-between border-t border-border px-4 py-3 text-sm">
+          <span className="text-muted-fg tabular">
+            {page * pageSize + 1}–{Math.min((page + 1) * pageSize, filtered.length)} of {filtered.length}
+          </span>
+          <div className="flex gap-1">
+            <button onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={page === 0}
+              className="grid h-8 w-8 place-items-center rounded-lg border border-border hover:bg-muted disabled:opacity-40 focus-ring cursor-pointer disabled:cursor-default" aria-label="Previous page">
+              <ChevronLeft size={16} />
+            </button>
+            <button onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))} disabled={page >= pageCount - 1}
+              className="grid h-8 w-8 place-items-center rounded-lg border border-border hover:bg-muted disabled:opacity-40 focus-ring cursor-pointer disabled:cursor-default" aria-label="Next page">
+              <ChevronRight size={16} />
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

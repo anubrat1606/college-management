@@ -1,8 +1,9 @@
 # CampusOS — College Management System
 
-A full-stack **College Management System** with **role-based access control (RBAC)** across four roles:
-**University → College → HOD → Student**. Built with **React (Vite)** + **Node.js (Express)**, seeded with
-dummy data, and designed with a premium data-dense dashboard UI (light + dark mode).
+A full-stack **College Management System (ERP)** with **role-based access control (RBAC)** across five roles:
+**University → College → HOD → Faculty → Student**. Built with **React (Vite)** + **Node.js (Express)** on a
+**SQLite** database, seeded with rich dummy data, and designed with a premium data-dense dashboard UI
+(light + dark mode).
 
 > Access is enforced on the **backend** (JWT carries role + scope; every route is guarded and scope-filtered)
 > **and** the **frontend** (route guards + role-aware navigation). It is real RBAC — not just hidden buttons.
@@ -15,15 +16,31 @@ dummy data, and designed with a premium data-dense dashboard UI (light + dark mo
 University (super-admin)   — oversees ALL colleges
    └── College (principal) — oversees departments in ONE college
           └── HOD          — oversees ONE department
-                 └── Student — sees only their own academic record
+                 └── Faculty — teaches courses in ONE department
+                        └── Student — sees only their own academic record
 ```
 
 | Role | Can see | Can do |
 |------|---------|--------|
-| **University** | All colleges, aggregate KPIs, all departments/faculty/students | CRUD colleges, system-wide analytics |
-| **College** | Own college: departments, faculty, students | CRUD departments, manage college roster |
-| **HOD** | Own department: courses, faculty, students, results | CRUD courses, edit student grades |
-| **Student** | Own record only | View courses, attendance, results, timetable, notices |
+| **University** | All colleges, system KPIs, finance, admissions, activity | CRUD colleges, system analytics, broadcast notices |
+| **College** | Own college: departments, faculty, students, finance | CRUD departments, review admissions, finance rollups, notices |
+| **HOD** | Own department: courses, faculty, students, exams, results | CRUD courses, schedule exams, edit grades, dept notices |
+| **Faculty** | Own courses & students | Take attendance, enter exam marks, create/grade assignments |
+| **Student** | Own record only | Courses, attendance, results + PDF marksheet, fees + payment, assignments, timetable, notices |
+
+---
+
+## Features
+
+- **Auth & RBAC** — JWT login, role-based redirect, backend-enforced scope on every route
+- **Live attendance** — faculty mark per-session present/absent/late; aggregated to percentages
+- **Exams & grades** — HOD schedules exams, faculty enter marks, students download **branded PDF marksheets**
+- **Fees & finance** — students pay invoices online + **PDF receipts**; college/university finance dashboards
+- **Admissions** — public "Apply for admission" form → college review queue → approval creates a real student login
+- **Assignments** — faculty create & grade; students submit and track feedback
+- **Engagement** — notification bell (unread badge), scoped activity feed, notice authoring/broadcast
+- **Profile & settings** — editable profile, change password, dark-mode toggle
+- **Polished tables** — searchable, sortable, paginated rosters; charts, skeletons, empty states, toasts
 
 ---
 
@@ -36,17 +53,22 @@ All accounts use the password **`password`**. Use the quick-select buttons on th
 | University | `university@campus.edu` |
 | College | `college@campus.edu` |
 | HOD | `hod@campus.edu` |
+| Faculty | `faculty@campus.edu` |
 | Student | `student@campus.edu` |
+
+New students can also be created live via **Apply for admission** on the login screen → approve as College.
 
 ---
 
 ## Tech stack
 
 **Frontend** — React 18, Vite, React Router v6, Tailwind CSS, Recharts, Lucide icons, Axios
-**Backend** — Node.js, Express, JSON Web Tokens, bcryptjs (in-memory seeded data store)
+**Backend** — Node.js, Express, JSON Web Tokens, bcryptjs, **better-sqlite3** (persistent DB), **pdfkit** (PDFs)
 
 Design system (via the `ui-ux-pro-max` skill): *Data-Dense Dashboard* style — primary `#2563EB`,
 accent `#059669`, Fira Sans / Fira Code typography, WCAG-AA, full dark mode.
+
+Data persists in `server/data/campus.db` (git-ignored). Reseed anytime with `npm --prefix server run reset-db`.
 
 ---
 
@@ -79,25 +101,27 @@ npm run client   # Vite dev server on http://localhost:5173
 college-management/
 ├── server/                 # Express REST API
 │   └── src/
-│       ├── data/           # seed.js (dummy data) + store.js (in-memory, scope-aware)
+│       ├── data/           # schema.sql + db.js (SQLite) + seed.js (dummy data) + store.js (scope-aware queries)
+│       ├── lib/            # marksheet.js + receipt.js (pdfkit PDF generators)
 │       ├── middleware/     # auth.js (JWT) + rbac.js (role/scope guards)
-│       ├── controllers/    # auth, dashboard, colleges, departments, users, courses, academics, notices
+│       ├── controllers/    # auth, dashboard, colleges, departments, users, courses, academics,
+│       │                   # attendance, exams, finance, admissions, assignments, engagement, notices
 │       └── routes/         # guarded route table
 └── client/                 # React + Vite SPA
     └── src/
         ├── context/        # AuthContext (JWT session)
         ├── routes/         # ProtectedRoute (role guard)
-        ├── components/     # layout shell, UI kit, charts
-        └── pages/          # university / college / hod / student / shared
+        ├── components/     # layout shell (+ notification bell), UI kit, charts
+        └── pages/          # university / college / hod / faculty / student / shared
 ```
 
 ## Notes
 
-- **Dummy data** is generated deterministically in `server/src/data/seed.js` and held in memory —
-  it resets on server restart (intended for this demo). Swapping in MongoDB/SQLite later only touches
-  `store.js`.
-- Data seeded: 1 university, 5 colleges, 15 departments, ~60 faculty, 90 students, courses,
-  enrollments, attendance and results.
+- **Dummy data** is generated deterministically in `server/src/data/seed.js` and inserted into SQLite on
+  first boot. Data **persists** across restarts in `server/data/campus.db`. Reseed with
+  `npm --prefix server run reset-db`.
+- Seeded: 1 university, 5 colleges, 15 departments, 45 faculty, 90 students, 75 courses, ~4,300 attendance
+  records, exams + marks, invoices/payments, assignments/submissions, notices, notifications, activity.
 
 ---
 

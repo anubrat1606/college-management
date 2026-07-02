@@ -14,6 +14,7 @@ import * as exams from "../controllers/examsController.js";
 import * as finance from "../controllers/financeController.js";
 import * as admissions from "../controllers/admissionsController.js";
 import * as assignments from "../controllers/assignmentsController.js";
+import * as engagement from "../controllers/engagementController.js";
 import * as notices from "../controllers/noticesController.js";
 
 const router = Router();
@@ -97,7 +98,18 @@ router.post("/submissions/:id/grade", requireRole("hod", "faculty"), assignments
 router.get("/me/assignments", requireRole("student"), assignments.myAssignments);
 router.post("/assignments/:id/submit", requireRole("student"), assignments.submit);
 
-// Notices — everyone (scoped)
+// Notices — everyone (scoped); authoring for university/college/hod
 router.get("/notices", notices.list);
+router.post("/notices", requireRole("university", "college", "hod"), engagement.createNoticePost);
+
+// Notifications & activity (Phase F)
+router.get("/notifications", engagement.notifications);
+router.post("/notifications/:id/read", engagement.readNotification);
+router.post("/notifications/read-all", engagement.readAllNotifications);
+router.get("/activity", requireRole("university", "college", "hod"), engagement.activity);
+
+// Profile & settings (Phase F)
+router.patch("/me", engagement.updateMe);
+router.post("/me/password", engagement.changePassword);
 
 export default router;

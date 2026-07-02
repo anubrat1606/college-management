@@ -13,6 +13,7 @@ import {
   Wallet,
   UserPlus,
   ClipboardList,
+  Activity,
 } from "lucide-react";
 
 // Role-aware navigation — drives the sidebar and enforces which links appear.
@@ -24,6 +25,7 @@ export const NAV = {
     { to: "/university/finance", label: "Finance", icon: Wallet },
     { to: "/university/admissions", label: "Admissions", icon: UserPlus },
     { to: "/university/notices", label: "Notices", icon: Bell },
+    { to: "/university/activity", label: "Activity", icon: Activity },
   ],
   college: [
     { to: "/college", label: "Dashboard", icon: LayoutDashboard, end: true },
@@ -33,6 +35,7 @@ export const NAV = {
     { to: "/college/finance", label: "Finance", icon: Wallet },
     { to: "/college/admissions", label: "Admissions", icon: UserPlus },
     { to: "/college/notices", label: "Notices", icon: Bell },
+    { to: "/college/activity", label: "Activity", icon: Activity },
   ],
   hod: [
     { to: "/hod", label: "Dashboard", icon: LayoutDashboard, end: true },
@@ -41,6 +44,7 @@ export const NAV = {
     { to: "/hod/students", label: "Students", icon: GraduationCap },
     { to: "/hod/exams", label: "Exams", icon: CalendarDays },
     { to: "/hod/results", label: "Results", icon: Award },
+    { to: "/hod/activity", label: "Activity", icon: Activity },
   ],
   faculty: [
     { to: "/faculty", label: "Dashboard", icon: LayoutDashboard, end: true },

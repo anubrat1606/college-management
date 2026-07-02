@@ -6,6 +6,7 @@ import {
   deleteCollege,
   findUserById,
   getDb,
+  logActivity,
 } from "../data/store.js";
 
 // University sees all colleges; a college admin sees only their own.
@@ -27,6 +28,7 @@ export function create(req, res) {
   const { name, city, code } = req.body || {};
   if (!name || !city) return res.status(400).json({ error: "name and city are required" });
   const college = createCollege({ name, city, code: code || name.slice(0, 6).toUpperCase() });
+  logActivity(req.user, "added a college", college.name);
   res.status(201).json(college);
 }
 
