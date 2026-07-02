@@ -9,6 +9,7 @@ const DEMO = [
   { role: "University", email: "university@campus.edu", tone: "from-blue-500 to-indigo-600" },
   { role: "College", email: "college@campus.edu", tone: "from-sky-500 to-blue-600" },
   { role: "HOD", email: "hod@campus.edu", tone: "from-violet-500 to-purple-600" },
+  { role: "Faculty", email: "faculty@campus.edu", tone: "from-amber-500 to-orange-600" },
   { role: "Student", email: "student@campus.edu", tone: "from-emerald-500 to-teal-600" },
 ];
 

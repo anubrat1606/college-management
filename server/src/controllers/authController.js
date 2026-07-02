@@ -11,7 +11,7 @@ export function login(req, res) {
   if (!user || !bcrypt.compareSync(password, user.passwordHash)) {
     return res.status(401).json({ error: "Invalid email or password" });
   }
-  if (!["university", "college", "hod", "student"].includes(user.role)) {
+  if (!["university", "college", "hod", "faculty", "student"].includes(user.role)) {
     return res.status(403).json({ error: "This account cannot sign in to the portal" });
   }
 

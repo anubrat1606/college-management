@@ -9,6 +9,7 @@ import * as departments from "../controllers/departmentsController.js";
 import * as users from "../controllers/usersController.js";
 import * as courses from "../controllers/coursesController.js";
 import * as academics from "../controllers/academicsController.js";
+import * as attendance from "../controllers/attendanceController.js";
 import * as notices from "../controllers/noticesController.js";
 
 const router = Router();
@@ -36,7 +37,7 @@ router.delete("/departments/:id", requireRole("university", "college"), departme
 
 // Users — scoped lists
 router.get("/users", requireRole("university", "college", "hod"), users.list);
-router.get("/students", requireRole("university", "college", "hod"), users.students);
+router.get("/students", requireRole("university", "college", "hod", "faculty"), users.students);
 router.get("/faculty", requireRole("university", "college", "hod"), users.faculty);
 
 // Courses — HOD manages own dept; others read scoped
@@ -47,12 +48,18 @@ router.delete("/courses/:id", requireRole("hod"), courses.remove);
 
 // Academics — student self-service
 router.get("/me/attendance", requireRole("student"), academics.myAttendance);
+router.get("/me/attendance/sessions", requireRole("student"), attendance.myAttendanceSessions);
 router.get("/me/results", requireRole("student"), academics.myResults);
 router.get("/me/timetable", requireRole("student"), academics.myTimetable);
 
-// Academics — HOD/College/University course views
-router.get("/courses/:courseId/attendance", requireRole("university", "college", "hod"), academics.courseAttendance);
-router.get("/courses/:courseId/results", requireRole("university", "college", "hod"), academics.courseResults);
+// Attendance — faculty/HOD take it; roster + past sessions
+router.get("/courses/:courseId/roster", requireRole("university", "college", "hod", "faculty"), attendance.roster);
+router.get("/courses/:courseId/sessions", requireRole("university", "college", "hod", "faculty"), attendance.sessions);
+router.post("/attendance/sessions", requireRole("faculty", "hod"), attendance.takeAttendance);
+
+// Academics — HOD/College/University/Faculty course views
+router.get("/courses/:courseId/attendance", requireRole("university", "college", "hod", "faculty"), academics.courseAttendance);
+router.get("/courses/:courseId/results", requireRole("university", "college", "hod", "faculty"), academics.courseResults);
 router.put("/results/:id", requireRole("hod"), academics.editResult);
 
 // Notices — everyone (scoped)

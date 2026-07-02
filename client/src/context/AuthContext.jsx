@@ -8,6 +8,7 @@ export const HOME_BY_ROLE = {
   university: "/university",
   college: "/college",
   hod: "/hod",
+  faculty: "/faculty",
   student: "/student",
 };
 

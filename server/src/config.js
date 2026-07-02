@@ -9,12 +9,14 @@ export const ROLES = {
   university: "university",
   college: "college",
   hod: "hod",
+  faculty: "faculty",
   student: "student",
 };
 
 export const ROLE_RANK = {
-  university: 4,
-  college: 3,
-  hod: 2,
+  university: 5,
+  college: 4,
+  hod: 3,
+  faculty: 2,
   student: 1,
 };

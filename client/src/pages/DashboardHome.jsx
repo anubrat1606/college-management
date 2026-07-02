@@ -10,6 +10,7 @@ const GREETING = {
   university: "Here is the system-wide picture across every college.",
   college: "Your college at a glance — departments, faculty and students.",
   hod: "Your department overview — courses, faculty and attendance.",
+  faculty: "Your teaching overview — courses, students and attendance.",
   student: "Your academic snapshot — attendance, results and credits.",
 };
 
@@ -80,10 +81,13 @@ function ChartsFor({ role, charts }) {
     );
   }
 
-  if (role === "hod") {
+  if (role === "hod" || role === "faculty") {
     return (
       <Card className="xl:col-span-3">
-        <SectionTitle title="Average Attendance by Course" subtitle="Class-wise attendance in your department" />
+        <SectionTitle
+          title="Average Attendance by Course"
+          subtitle={role === "faculty" ? "Attendance across the courses you teach" : "Class-wise attendance in your department"}
+        />
         <BarCard data={charts.attByCourse} keys={["attendance"]} colors={["#2563EB"]} />
       </Card>
     );

@@ -9,7 +9,11 @@ import {
   getStudentEnrollments,
   getCourseAttendance,
   getCourse,
+  listCourseSessions,
 } from "../data/store.js";
+
+const countSessions = (courseIds) =>
+  courseIds.reduce((sum, id) => sum + listCourseSessions(id).length, 0);
 
 const avg = (nums) => (nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : 0);
 
@@ -21,7 +25,30 @@ export function dashboard(req, res) {
   if (u.role === "university") return res.json(universityDash(db));
   if (u.role === "college") return res.json(collegeDash(db, u));
   if (u.role === "hod") return res.json(hodDash(db, u));
+  if (u.role === "faculty") return res.json(facultyDash(db, u));
   return res.json(studentDash(db, u));
+}
+
+function facultyDash(db, u) {
+  const courses = db.courses.filter((c) => c.facultyId === u.id);
+  const courseIds = courses.map((c) => c.id);
+  const studentIds = new Set(
+    db.enrollments.filter((e) => courseIds.includes(e.courseId)).map((e) => e.studentId)
+  );
+  const attByCourse = courses.map((c) => {
+    const rows = getCourseAttendance(c.id);
+    return { name: c.code, fullName: c.title, attendance: Math.round(avg(rows.map((r) => r.percentage))) };
+  });
+  return {
+    role: "faculty",
+    kpis: [
+      { label: "My Courses", value: courses.length, icon: "book" },
+      { label: "My Students", value: studentIds.size, icon: "graduation" },
+      { label: "Classes Held", value: db.courses.length ? countSessions(courseIds) : 0, icon: "check" },
+      { label: "Avg Attendance", value: `${Math.round(avg(attByCourse.map((a) => a.attendance)))}%`, icon: "trend" },
+    ],
+    charts: { attByCourse },
+  };
 }
 
 function universityDash(db) {

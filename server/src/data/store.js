@@ -98,6 +98,32 @@ export const getStudentAttendance = (studentId) =>
 export const getCourseAttendance = (courseId) =>
   all(`${AGG_BY_STUDENT_COURSE} WHERE courseId = ? GROUP BY studentId`, courseId).map(withPct);
 
+// enrolled students for a course (roster) — used when taking attendance
+export const getCourseRoster = (courseId) =>
+  all(
+    `SELECT u.id, u.name, u.email, u.rollNo FROM users u
+     JOIN enrollments e ON e.studentId = u.id
+     WHERE e.courseId = ? AND u.role = 'student' ORDER BY u.rollNo`,
+    courseId
+  );
+
+export const listCourseSessions = (courseId) =>
+  all("SELECT * FROM attendance_sessions WHERE courseId = ? ORDER BY date DESC", courseId);
+
+export const createAttendanceSession = ({ courseId, facultyId, departmentId, date, topic, records }) => {
+  const sessionId = `sess_${nanoid(6)}`;
+  const tx = db.transaction(() => {
+    run("INSERT INTO attendance_sessions (id, courseId, facultyId, departmentId, date, topic) VALUES (?,?,?,?,?,?)",
+      sessionId, courseId, facultyId || null, departmentId || null, date, topic || null);
+    for (const r of records || []) {
+      run("INSERT INTO attendance_records (id, sessionId, studentId, courseId, status) VALUES (?,?,?,?,?)",
+        `att_${nanoid(8)}`, sessionId, r.studentId, courseId, r.status || "present");
+    }
+  });
+  tx();
+  return get("SELECT * FROM attendance_sessions WHERE id = ?", sessionId);
+};
+
 // session-by-session history for a student (Phase B UI)
 export const getStudentAttendanceSessions = (studentId) =>
   all(

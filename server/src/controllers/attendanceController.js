@@ -1,0 +1,59 @@
+import {
+  getCourse,
+  getCourseRoster,
+  listCourseSessions,
+  createAttendanceSession,
+  getStudentAttendanceSessions,
+  getCourse as courseById,
+} from "../data/store.js";
+
+// faculty may only touch their own courses; HOD their department
+function canManageCourse(user, course) {
+  if (!course) return false;
+  if (user.role === "hod") return course.departmentId === user.departmentId;
+  if (user.role === "faculty") return course.facultyId === user.id;
+  return false;
+}
+
+// GET /api/courses/:courseId/roster — enrolled students
+export function roster(req, res) {
+  const course = getCourse(req.params.courseId);
+  if (!course) return res.status(404).json({ error: "Course not found" });
+  if (req.user.role !== "university" && req.user.role !== "college" && !canManageCourse(req.user, course))
+    return res.status(403).json({ error: "Course outside your scope" });
+  res.json({ course, students: getCourseRoster(course.id) });
+}
+
+// GET /api/courses/:courseId/sessions — past attendance sessions
+export function sessions(req, res) {
+  const course = getCourse(req.params.courseId);
+  if (!course) return res.status(404).json({ error: "Course not found" });
+  res.json(listCourseSessions(course.id));
+}
+
+// POST /api/attendance/sessions — create a session + mark records (faculty/HOD)
+export function takeAttendance(req, res) {
+  const { courseId, date, topic, records } = req.body || {};
+  if (!courseId || !date) return res.status(400).json({ error: "courseId and date are required" });
+  const course = getCourse(courseId);
+  if (!canManageCourse(req.user, course))
+    return res.status(403).json({ error: "You can only take attendance for your own courses" });
+  const session = createAttendanceSession({
+    courseId,
+    facultyId: req.user.id,
+    departmentId: course.departmentId,
+    date,
+    topic,
+    records,
+  });
+  res.status(201).json(session);
+}
+
+// GET /api/me/attendance/sessions — student's own session-wise history
+export function myAttendanceSessions(req, res) {
+  const rows = getStudentAttendanceSessions(req.user.id).map((r) => ({
+    ...r,
+    course: courseById(r.courseId),
+  }));
+  res.json(rows);
+}

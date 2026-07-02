@@ -72,6 +72,7 @@ function inScope(user, course) {
   if (user.role === "university") return true;
   if (user.role === "college") return course.collegeId === user.collegeId;
   if (user.role === "hod") return course.departmentId === user.departmentId;
+  if (user.role === "faculty") return course.facultyId === user.id;
   return false;
 }
 
