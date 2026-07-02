@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { GraduationCap, ShieldCheck, Loader2, ArrowRight } from "lucide-react";
 import { useAuth, HOME_BY_ROLE } from "../context/AuthContext.jsx";
@@ -21,7 +21,10 @@ export default function Login() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  if (user) navigate(HOME_BY_ROLE[user.role], { replace: true });
+  // redirect already-authenticated users to their home (in an effect, not during render)
+  useEffect(() => {
+    if (user) navigate(HOME_BY_ROLE[user.role], { replace: true });
+  }, [user, navigate]);
 
   const submit = async (e) => {
     e.preventDefault();

@@ -1,73 +1,77 @@
-import { buildSeed } from "./seed.js";
+import { db, all, get, run } from "./db.js";
+import { seedIfEmpty, reseed } from "./seed.js";
 import { nanoid } from "nanoid";
 
-// In-memory database. Resets on server restart (by design for this demo).
-let db = buildSeed();
+// Ensure data exists on first boot.
+seedIfEmpty();
 
-export const resetDb = () => {
-  db = buildSeed();
-};
+export const resetDb = () => reseed();
 
-export const getDb = () => db;
-
-// ---- generic helpers ----
-const byId = (list, id) => list.find((x) => x.id === id);
-const clone = (x) => (x ? JSON.parse(JSON.stringify(x)) : x);
 const stripSecret = (u) => {
   if (!u) return u;
   const { passwordHash, ...safe } = u;
   return safe;
 };
+export const publicUser = stripSecret;
 
 // ---- users / auth ----
 export const findUserByEmail = (email) =>
-  db.users.find((u) => u.email === email.toLowerCase());
+  get("SELECT * FROM users WHERE email = ?", String(email).toLowerCase());
+export const findUserById = (id) => get("SELECT * FROM users WHERE id = ?", id);
 
-export const findUserById = (id) => byId(db.users, id);
-export const publicUser = stripSecret;
+// ---- single entity lookups ----
+export const getUniversity = () => get("SELECT * FROM universities LIMIT 1");
+export const getCollege = (id) => get("SELECT * FROM colleges WHERE id = ?", id);
+export const getDepartment = (id) => get("SELECT * FROM departments WHERE id = ?", id);
+export const getCourse = (id) => get("SELECT * FROM courses WHERE id = ?", id);
 
-// ---- entity lookups ----
-export const getUniversity = () => clone(db.university);
-export const getCollege = (id) => clone(byId(db.colleges, id));
-export const getDepartment = (id) => clone(byId(db.departments, id));
-export const getCourse = (id) => clone(byId(db.courses, id));
+// ---- raw snapshot for controllers that filter in JS (small data sets) ----
+export const getDb = () => ({
+  university: getUniversity(),
+  colleges: all("SELECT * FROM colleges"),
+  departments: all("SELECT * FROM departments"),
+  users: all("SELECT * FROM users"),
+  courses: all("SELECT * FROM courses"),
+  enrollments: all("SELECT * FROM enrollments"),
+  results: all("SELECT * FROM results"),
+});
 
 // ---- scope-aware collections ----
-// `scope` is the requesting user (has role + collegeId/departmentId).
-
-export const listColleges = () => db.colleges.map(clone);
+export const listColleges = () => all("SELECT * FROM colleges");
 
 export const listDepartments = (scope) => {
-  let rows = db.departments;
-  if (scope.role === "college") rows = rows.filter((d) => d.collegeId === scope.collegeId);
-  if (scope.role === "hod" || scope.role === "student")
-    rows = rows.filter((d) => d.departmentId === scope.departmentId || d.id === scope.departmentId);
-  return rows.map(clone);
+  if (scope.role === "college") return all("SELECT * FROM departments WHERE collegeId = ?", scope.collegeId);
+  if (scope.role === "hod" || scope.role === "student" || scope.role === "faculty")
+    return all("SELECT * FROM departments WHERE id = ?", scope.departmentId);
+  return all("SELECT * FROM departments");
 };
 
 export const listUsers = (scope, role) => {
-  let rows = db.users;
-  if (role) rows = rows.filter((u) => u.role === role);
-  if (scope.role === "college") rows = rows.filter((u) => u.collegeId === scope.collegeId);
-  if (scope.role === "hod") rows = rows.filter((u) => u.departmentId === scope.departmentId);
-  return rows.map(publicUser).map(clone);
+  const clauses = [];
+  const params = [];
+  if (role) { clauses.push("role = ?"); params.push(role); }
+  if (scope.role === "college") { clauses.push("collegeId = ?"); params.push(scope.collegeId); }
+  if (scope.role === "hod" || scope.role === "faculty") { clauses.push("departmentId = ?"); params.push(scope.departmentId); }
+  const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
+  return all(`SELECT * FROM users ${where}`, ...params).map(stripSecret);
 };
 
 export const listCourses = (scope) => {
-  let rows = db.courses;
-  if (scope.role === "college") rows = rows.filter((c) => c.collegeId === scope.collegeId);
-  if (scope.role === "hod") rows = rows.filter((c) => c.departmentId === scope.departmentId);
-  if (scope.role === "student") {
-    const enrolledIds = db.enrollments.filter((e) => e.studentId === scope.id).map((e) => e.courseId);
-    rows = rows.filter((c) => enrolledIds.includes(c.id));
-  }
-  return rows.map(clone);
+  if (scope.role === "college") return all("SELECT * FROM courses WHERE collegeId = ?", scope.collegeId);
+  if (scope.role === "hod") return all("SELECT * FROM courses WHERE departmentId = ?", scope.departmentId);
+  if (scope.role === "faculty") return all("SELECT * FROM courses WHERE facultyId = ?", scope.id);
+  if (scope.role === "student")
+    return all(
+      "SELECT c.* FROM courses c JOIN enrollments e ON e.courseId = c.id WHERE e.studentId = ?",
+      scope.id
+    );
+  return all("SELECT * FROM courses");
 };
 
 export const listNotices = (scope) => {
-  const rows = db.notices.filter((n) => {
+  const rows = all("SELECT * FROM notices").filter((n) => {
     if (n.scope === "university") return true;
-    if (n.scope === "college") return n.collegeId === scope.collegeId || scope.role === "university";
+    if (n.scope === "college") return scope.role === "university" || n.collegeId === scope.collegeId;
     if (n.scope === "department")
       return (
         scope.role === "university" ||
@@ -76,93 +80,97 @@ export const listNotices = (scope) => {
       );
     return false;
   });
-  return rows.map(clone).sort((a, b) => (a.date < b.date ? 1 : -1));
+  return rows.sort((a, b) => (a.date < b.date ? 1 : -1));
 };
 
-// ---- student-specific academic data ----
+// ---- attendance aggregates (from live records) ----
+const AGG_BY_STUDENT_COURSE = `
+  SELECT studentId, courseId,
+         COUNT(*) AS total,
+         SUM(CASE WHEN status='present' THEN 1 ELSE 0 END) AS present
+  FROM attendance_records`;
+
+const withPct = (r) => ({ ...r, percentage: r.total ? Math.round((r.present / r.total) * 100) : 0 });
+
 export const getStudentAttendance = (studentId) =>
-  db.attendance.filter((a) => a.studentId === studentId).map(clone);
+  all(`${AGG_BY_STUDENT_COURSE} WHERE studentId = ? GROUP BY courseId`, studentId).map(withPct);
 
-export const getStudentResults = (studentId) =>
-  db.results.filter((r) => r.studentId === studentId).map(clone);
-
-export const getStudentEnrollments = (studentId) =>
-  db.enrollments.filter((e) => e.studentId === studentId).map(clone);
-
-// ---- attendance / results for a course (HOD view) ----
 export const getCourseAttendance = (courseId) =>
-  db.attendance.filter((a) => a.courseId === courseId).map(clone);
+  all(`${AGG_BY_STUDENT_COURSE} WHERE courseId = ? GROUP BY studentId`, courseId).map(withPct);
 
+// session-by-session history for a student (Phase B UI)
+export const getStudentAttendanceSessions = (studentId) =>
+  all(
+    `SELECT ar.status, s.date, s.topic, s.courseId
+     FROM attendance_records ar JOIN attendance_sessions s ON s.id = ar.sessionId
+     WHERE ar.studentId = ? ORDER BY s.date DESC`,
+    studentId
+  );
+
+// ---- results ----
+export const getStudentResults = (studentId) =>
+  all("SELECT * FROM results WHERE studentId = ?", studentId);
+export const getStudentEnrollments = (studentId) =>
+  all("SELECT * FROM enrollments WHERE studentId = ?", studentId);
 export const getCourseResults = (courseId) =>
-  db.results.filter((r) => r.courseId === courseId).map(clone);
+  all("SELECT * FROM results WHERE courseId = ?", courseId);
 
-// ---- mutations (scope enforced in controllers) ----
+// ---- mutations ----
 export const createCollege = (data) => {
-  const college = { id: `college_${nanoid(6)}`, universityId: db.university.id, ...data };
-  db.colleges.push(college);
-  return clone(college);
+  const id = `college_${nanoid(6)}`;
+  const uni = getUniversity();
+  run("INSERT INTO colleges (id, universityId, name, city, code, adminId) VALUES (?,?,?,?,?,?)",
+    id, uni.id, data.name, data.city, data.code, data.adminId || null);
+  return getCollege(id);
 };
-
 export const updateCollege = (id, data) => {
-  const c = byId(db.colleges, id);
+  const c = getCollege(id);
   if (!c) return null;
-  Object.assign(c, data);
-  return clone(c);
+  const next = { ...c, ...data };
+  run("UPDATE colleges SET name=?, city=?, code=?, adminId=? WHERE id=?",
+    next.name, next.city, next.code, next.adminId, id);
+  return getCollege(id);
 };
-
-export const deleteCollege = (id) => {
-  const i = db.colleges.findIndex((c) => c.id === id);
-  if (i === -1) return false;
-  db.colleges.splice(i, 1);
-  return true;
-};
+export const deleteCollege = (id) => run("DELETE FROM colleges WHERE id=?", id).changes > 0;
 
 export const createDepartment = (data) => {
-  const dept = { id: `dept_${nanoid(6)}`, ...data };
-  db.departments.push(dept);
-  return clone(dept);
+  const id = `dept_${nanoid(6)}`;
+  run("INSERT INTO departments (id, universityId, collegeId, name, code, hodId) VALUES (?,?,?,?,?,?)",
+    id, data.universityId || null, data.collegeId, data.name, data.code, data.hodId || null);
+  return getDepartment(id);
 };
-
 export const updateDepartment = (id, data) => {
-  const d = byId(db.departments, id);
+  const d = getDepartment(id);
   if (!d) return null;
-  Object.assign(d, data);
-  return clone(d);
+  const next = { ...d, ...data };
+  run("UPDATE departments SET name=?, code=?, hodId=? WHERE id=?", next.name, next.code, next.hodId, id);
+  return getDepartment(id);
 };
-
-export const deleteDepartment = (id) => {
-  const i = db.departments.findIndex((d) => d.id === id);
-  if (i === -1) return false;
-  db.departments.splice(i, 1);
-  return true;
-};
+export const deleteDepartment = (id) => run("DELETE FROM departments WHERE id=?", id).changes > 0;
 
 export const createCourse = (data) => {
-  const course = { id: `course_${nanoid(6)}`, ...data };
-  db.courses.push(course);
-  return clone(course);
+  const id = `course_${nanoid(6)}`;
+  run(`INSERT INTO courses (id, title, code, credits, semester, schedule, facultyId, departmentId, collegeId, universityId)
+       VALUES (?,?,?,?,?,?,?,?,?,?)`,
+    id, data.title, data.code, data.credits, data.semester, data.schedule,
+    data.facultyId || null, data.departmentId, data.collegeId || null, data.universityId || null);
+  return getCourse(id);
 };
-
 export const updateCourse = (id, data) => {
-  const c = byId(db.courses, id);
+  const c = getCourse(id);
   if (!c) return null;
-  Object.assign(c, data);
-  return clone(c);
+  const n = { ...c, ...data };
+  run("UPDATE courses SET title=?, code=?, credits=?, semester=?, schedule=?, facultyId=? WHERE id=?",
+    n.title, n.code, n.credits, n.semester, n.schedule, n.facultyId, id);
+  return getCourse(id);
 };
+export const deleteCourse = (id) => run("DELETE FROM courses WHERE id=?", id).changes > 0;
 
-export const deleteCourse = (id) => {
-  const i = db.courses.findIndex((c) => c.id === id);
-  if (i === -1) return false;
-  db.courses.splice(i, 1);
-  return true;
-};
-
-// Update a single result grade (HOD)
 export const updateResult = (id, data) => {
-  const r = byId(db.results, id);
+  const r = get("SELECT * FROM results WHERE id=?", id);
   if (!r) return null;
   const points = { O: 10, "A+": 9, A: 8, "B+": 7, B: 6, C: 5, F: 0 };
-  Object.assign(r, data);
-  if (data.grade) r.points = points[data.grade] ?? r.points;
-  return clone(r);
+  const grade = data.grade || r.grade;
+  run("UPDATE results SET grade=?, points=? WHERE id=?", grade, points[grade] ?? r.points, id);
+  return get("SELECT * FROM results WHERE id=?", id);
 };

@@ -1,8 +1,8 @@
 import bcrypt from "bcryptjs";
+import { db, isEmpty, wipe } from "./db.js";
 
-// Deterministic dummy-data generator for CampusOS.
-// One university -> several colleges -> departments -> HOD + faculty + students.
-// Passwords are all "password" (hashed once, reused for every seeded account).
+// Deterministic dummy-data generator for CampusOS, inserted into SQLite.
+// All accounts use password "password".
 
 const PASSWORD_HASH = bcrypt.hashSync("password", 8);
 
@@ -20,7 +20,6 @@ const DEPARTMENTS = [
   { name: "Computer Science", code: "CSE" },
   { name: "Electronics & Communication", code: "ECE" },
   { name: "Mechanical Engineering", code: "MECH" },
-  { name: "Business Administration", code: "MBA" },
 ];
 
 const COLLEGES = [
@@ -35,195 +34,198 @@ const COURSE_CATALOG = {
   CSE: ["Data Structures", "Operating Systems", "Database Systems", "Computer Networks", "Machine Learning"],
   ECE: ["Digital Circuits", "Signals & Systems", "Microprocessors", "VLSI Design", "Embedded Systems"],
   MECH: ["Thermodynamics", "Fluid Mechanics", "Machine Design", "Robotics", "Manufacturing"],
-  MBA: ["Marketing Management", "Corporate Finance", "Operations", "Business Analytics", "Strategy"],
 };
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 const GRADES = ["O", "A+", "A", "B+", "B", "C"];
-const gradeToPoint = { O: 10, "A+": 9, A: 8, "B+": 7, B: 6, C: 5 };
+const gradeToPoint = { O: 10, "A+": 9, A: 8, "B+": 7, B: 6, C: 5, F: 0 };
+const marksToGrade = (m) => (m >= 90 ? "O" : m >= 80 ? "A+" : m >= 70 ? "A" : m >= 60 ? "B+" : m >= 50 ? "B" : m >= 40 ? "C" : "F");
 
-// pseudo-random but deterministic
 const rand = (seed) => {
   const x = Math.sin(seed * 9973.13) * 10000;
   return x - Math.floor(x);
 };
 const between = (seed, min, max) => min + Math.floor(rand(seed) * (max - min + 1));
 
-export function buildSeed() {
+// prepared inserts
+const ins = {};
+const prep = (table, cols) => {
+  ins[table] = db.prepare(`INSERT INTO ${table} (${cols.join(",")}) VALUES (${cols.map((c) => "@" + c).join(",")})`);
+};
+prep("universities", ["id", "name", "city", "established"]);
+prep("colleges", ["id", "universityId", "name", "city", "code", "adminId"]);
+prep("departments", ["id", "universityId", "collegeId", "name", "code", "hodId"]);
+prep("users", ["id", "role", "name", "email", "passwordHash", "universityId", "collegeId", "departmentId", "title", "rollNo", "semester", "admissionYear"]);
+prep("courses", ["id", "title", "code", "credits", "semester", "schedule", "facultyId", "departmentId", "collegeId", "universityId"]);
+prep("enrollments", ["id", "studentId", "courseId"]);
+prep("attendance_sessions", ["id", "courseId", "facultyId", "departmentId", "date", "topic"]);
+prep("attendance_records", ["id", "sessionId", "studentId", "courseId", "status"]);
+prep("exams", ["id", "courseId", "departmentId", "name", "type", "date", "maxMarks"]);
+prep("exam_marks", ["id", "examId", "studentId", "courseId", "marks"]);
+prep("results", ["id", "studentId", "courseId", "departmentId", "semester", "grade", "points", "credits"]);
+prep("fee_plans", ["id", "name", "amount", "collegeId"]);
+prep("invoices", ["id", "studentId", "planId", "collegeId", "departmentId", "title", "amount", "dueDate", "status"]);
+prep("payments", ["id", "invoiceId", "studentId", "amount", "method", "paidAt", "reference"]);
+prep("applications", ["id", "name", "email", "phone", "collegeId", "departmentId", "status", "appliedAt"]);
+prep("assignments", ["id", "courseId", "departmentId", "facultyId", "title", "description", "dueDate", "maxPoints"]);
+prep("submissions", ["id", "assignmentId", "studentId", "text", "submittedAt", "grade", "feedback"]);
+prep("notices", ["id", "scope", "universityId", "collegeId", "departmentId", "title", "body", "date", "author"]);
+prep("notifications", ["id", "userId", "text", "link", "read", "createdAt"]);
+
+const U = (row) => ins.users.run({ title: null, rollNo: null, semester: null, admissionYear: null, ...row });
+
+function generate() {
   counter = 0;
-  const users = [];
-  const colleges = [];
-  const departments = [];
-  const courses = [];
-  const enrollments = [];
-  const attendance = [];
-  const results = [];
-  const notices = [];
 
   const university = { id: id("univ"), name: "Kalinga State University", city: "Bhubaneswar", established: 1998 };
+  ins.universities.run(university);
 
-  const makeUser = (role, name, email, scope) => {
-    const user = { id: id("user"), role, name, email: email.toLowerCase(), passwordHash: PASSWORD_HASH, ...scope };
-    users.push(user);
-    return user;
-  };
-
-  // University super-admin (canonical demo login)
-  makeUser("university", "Dr. Anubrat Mishra", "university@campus.edu", { universityId: university.id });
+  U({ id: id("user"), role: "university", name: "Dr. Anubrat Mishra", email: "university@campus.edu", passwordHash: PASSWORD_HASH, universityId: university.id, collegeId: null, departmentId: null });
 
   let studentSeq = 0;
   let facultySeq = 0;
+  let demoFacultyAssigned = false;
 
   COLLEGES.forEach((c, ci) => {
-    const college = {
-      id: id("college"),
-      universityId: university.id,
-      name: c.name,
-      city: c.city,
-      code: slug(c.name).slice(0, 6).toUpperCase(),
-    };
-    colleges.push(college);
+    const college = { id: id("college"), universityId: university.id, name: c.name, city: c.city, code: slug(c.name).slice(0, 6).toUpperCase(), adminId: null };
 
-    // College admin — first college gets the canonical demo login
     const adminEmail = ci === 0 ? "college@campus.edu" : `admin.${slug(c.name).slice(0, 8)}@campus.edu`;
-    const collegeAdmin = makeUser("college", `${pick(FIRST, ci + 5)} ${pick(LAST, ci)} (Principal)`, adminEmail, {
-      universityId: university.id,
-      collegeId: college.id,
-    });
-    college.adminId = collegeAdmin.id;
+    const adminId = id("user");
+    U({ id: adminId, role: "college", name: `${pick(FIRST, ci + 5)} ${pick(LAST, ci)} (Principal)`, email: adminEmail, passwordHash: PASSWORD_HASH, universityId: university.id, collegeId: college.id, departmentId: null });
+    college.adminId = adminId;
+    ins.colleges.run(college);
 
-    // Each college gets 3 departments
-    DEPARTMENTS.slice(0, 3).forEach((d, di) => {
-      const dept = {
-        id: id("dept"),
-        universityId: university.id,
-        collegeId: college.id,
-        name: d.name,
-        code: d.code,
-      };
-      departments.push(dept);
+    // fee plan per college
+    const plan = { id: id("plan"), name: `${college.code} Tuition ${2026}`, amount: 45000 + ci * 5000, collegeId: college.id };
+    ins.fee_plans.run(plan);
 
-      // HOD — first dept of first college gets canonical demo login
+    DEPARTMENTS.forEach((d, di) => {
+      const dept = { id: id("dept"), universityId: university.id, collegeId: college.id, name: d.name, code: d.code, hodId: null };
+
       const isDemoHod = ci === 0 && di === 0;
       const hodEmail = isDemoHod ? "hod@campus.edu" : `hod.${slug(d.code)}.${slug(c.name).slice(0, 5)}@campus.edu`;
-      const hod = makeUser("hod", `Prof. ${fullName(ci * 3 + di + 11)}`, hodEmail, {
-        universityId: university.id,
-        collegeId: college.id,
-        departmentId: dept.id,
-      });
-      dept.hodId = hod.id;
+      const hodId = id("user");
+      U({ id: hodId, role: "hod", name: `Prof. ${fullName(ci * 3 + di + 11)}`, email: hodEmail, passwordHash: PASSWORD_HASH, universityId: university.id, collegeId: college.id, departmentId: dept.id });
+      dept.hodId = hodId;
+      ins.departments.run(dept);
 
-      // Faculty (3 per dept)
+      // Faculty (3 per dept) — now real login accounts
       const facultyIds = [];
       for (let f = 0; f < 3; f++) {
         facultySeq++;
-        const fac = makeUser("faculty", `Dr. ${fullName(facultySeq + 40)}`,
-          `faculty${facultySeq}@campus.edu`, {
-            universityId: university.id,
-            collegeId: college.id,
-            departmentId: dept.id,
-            title: "Assistant Professor",
-          });
-        facultyIds.push(fac.id);
+        const fid = id("user");
+        const demo = !demoFacultyAssigned && ci === 0 && di === 0 && f === 0;
+        if (demo) demoFacultyAssigned = true;
+        U({ id: fid, role: "faculty", name: `Dr. ${fullName(facultySeq + 40)}`, email: demo ? "faculty@campus.edu" : `faculty${facultySeq}@campus.edu`, passwordHash: PASSWORD_HASH, universityId: university.id, collegeId: college.id, departmentId: dept.id, title: "Assistant Professor" });
+        facultyIds.push(fid);
       }
-      dept.facultyIds = facultyIds;
 
-      // Courses for the dept
+      // Courses
       const deptCourses = (COURSE_CATALOG[d.code] || COURSE_CATALOG.CSE).map((title, idx) => {
         const course = {
-          id: id("course"),
-          departmentId: dept.id,
-          collegeId: college.id,
-          universityId: university.id,
-          title,
-          code: `${d.code}${(idx + 1) * 101}`,
-          credits: between(ci * 10 + di * 5 + idx, 3, 4),
-          facultyId: facultyIds[idx % facultyIds.length],
-          semester: between(idx, 1, 8),
-          schedule: `${pick(DAYS, idx)} ${9 + idx}:00`,
+          id: id("course"), title, code: `${d.code}${(idx + 1) * 101}`,
+          credits: between(ci * 10 + di * 5 + idx, 3, 4), semester: between(idx, 1, 8),
+          schedule: `${pick(DAYS, idx)} ${9 + idx}:00`, facultyId: facultyIds[idx % facultyIds.length],
+          departmentId: dept.id, collegeId: college.id, universityId: university.id,
         };
-        courses.push(course);
+        ins.courses.run(course);
         return course;
+      });
+
+      // Attendance sessions per course (12 each)
+      const courseSessions = {};
+      deptCourses.slice(0, 4).forEach((course, k) => {
+        courseSessions[course.id] = [];
+        for (let s = 0; s < 12; s++) {
+          const sid = id("sess");
+          const day = 3 + s * 2;
+          ins.attendance_sessions.run({ id: sid, courseId: course.id, facultyId: course.facultyId, departmentId: dept.id, date: `2026-05-${String(day).padStart(2, "0")}`, topic: `Lecture ${s + 1}` });
+          courseSessions[course.id].push(sid);
+        }
+        // exams per course
+        ["Midterm", "Final"].forEach((name, ei) => {
+          const eid = id("exam");
+          ins.exams.run({ id: eid, courseId: course.id, departmentId: dept.id, name, type: ei === 0 ? "midterm" : "final", date: `2026-0${6 + ei}-15`, maxMarks: 100 });
+          course[`exam_${name}`] = eid;
+        });
+        // assignment per course
+        const aid = id("asg");
+        ins.assignments.run({ id: aid, courseId: course.id, departmentId: dept.id, facultyId: course.facultyId, title: `${course.title}: Problem Set`, description: `Complete the problem set for ${course.title}. Submit your solution as text or a link.`, dueDate: "2026-07-20", maxPoints: 100 });
+        course.assignmentId = aid;
       });
 
       // Students (6 per dept)
       for (let s = 0; s < 6; s++) {
         studentSeq++;
         const isDemoStudent = ci === 0 && di === 0 && s === 0;
-        const email = isDemoStudent ? "student@campus.edu" : `student${studentSeq}@campus.edu`;
-        const student = makeUser("student", fullName(studentSeq), email, {
-          universityId: university.id,
-          collegeId: college.id,
-          departmentId: dept.id,
-          rollNo: `${d.code}${college.code.slice(0, 2)}${(studentSeq).toString().padStart(3, "0")}`,
-          semester: between(studentSeq, 1, 8),
-          admissionYear: 2021 + (studentSeq % 4),
-        });
+        const sid = id("user");
+        U({ id: sid, role: "student", name: fullName(studentSeq), email: isDemoStudent ? "student@campus.edu" : `student${studentSeq}@campus.edu`, passwordHash: PASSWORD_HASH, universityId: university.id, collegeId: college.id, departmentId: dept.id, rollNo: `${d.code}${college.code.slice(0, 2)}${String(studentSeq).padStart(3, "0")}`, semester: between(studentSeq, 1, 8), admissionYear: 2021 + (studentSeq % 4) });
 
-        // Enroll student in 4 dept courses + attendance + results
         deptCourses.slice(0, 4).forEach((course, k) => {
-          enrollments.push({ id: id("enr"), studentId: student.id, courseId: course.id });
+          ins.enrollments.run({ id: id("enr"), studentId: sid, courseId: course.id });
 
           const seed = studentSeq * 17 + k * 3;
-          const total = between(seed, 40, 60);
-          const present = between(seed + 1, Math.floor(total * 0.6), total);
-          attendance.push({
-            id: id("att"),
-            studentId: student.id,
-            courseId: course.id,
-            departmentId: dept.id,
-            total,
-            present,
-            percentage: Math.round((present / total) * 100),
+          const target = between(seed, 60, 98) / 100; // attendance rate
+          courseSessions[course.id].forEach((sessId, si) => {
+            const present = rand(seed + si) < target;
+            ins.attendance_records.run({ id: id("att"), sessionId: sessId, studentId: sid, courseId: course.id, status: present ? "present" : rand(seed + si + 100) < 0.5 ? "absent" : "late" });
           });
 
-          const grade = pick(GRADES, between(seed + 2, 0, GRADES.length - 1));
-          results.push({
-            id: id("res"),
-            studentId: student.id,
-            courseId: course.id,
-            departmentId: dept.id,
-            semester: course.semester,
-            grade,
-            points: gradeToPoint[grade],
-            credits: course.credits,
-          });
+          // exam marks -> grade/result
+          const midMarks = between(seed + 5, 35, 98);
+          const finMarks = between(seed + 6, 35, 98);
+          ins.exam_marks.run({ id: id("mark"), examId: course.exam_Midterm, studentId: sid, courseId: course.id, marks: midMarks });
+          ins.exam_marks.run({ id: id("mark"), examId: course.exam_Final, studentId: sid, courseId: course.id, marks: finMarks });
+          const avg = Math.round((midMarks + finMarks) / 2);
+          const grade = marksToGrade(avg);
+          ins.results.run({ id: id("res"), studentId: sid, courseId: course.id, departmentId: dept.id, semester: course.semester, grade, points: gradeToPoint[grade], credits: course.credits });
+
+          // some assignment submissions (2 of every 3 students submit)
+          if (s % 3 !== 2) {
+            const graded = s % 2 === 0;
+            ins.submissions.run({ id: id("sub"), assignmentId: course.assignmentId, studentId: sid, text: `My solution for ${course.title}.`, submittedAt: "2026-07-18", grade: graded ? between(seed + 9, 60, 100) : null, feedback: graded ? "Good work." : null });
+          }
         });
+
+        // invoice per student (mix paid/pending)
+        const paid = s % 2 === 0;
+        const invId = id("inv");
+        ins.invoices.run({ id: invId, studentId: sid, planId: plan.id, collegeId: college.id, departmentId: dept.id, title: plan.name, amount: plan.amount, dueDate: "2026-08-01", status: paid ? "paid" : "pending" });
+        if (paid) {
+          ins.payments.run({ id: id("pay"), invoiceId: invId, studentId: sid, amount: plan.amount, method: "card", paidAt: "2026-06-20", reference: `TXN${String(studentSeq).padStart(6, "0")}` });
+        }
       }
 
-      // A couple of notices per dept
-      notices.push({
-        id: id("notice"),
-        scope: "department",
-        departmentId: dept.id,
-        collegeId: college.id,
-        title: `${d.name}: Mid-semester exams schedule released`,
-        body: "Mid-semester examinations begin next Monday. Check the timetable on the notice board.",
-        date: `2026-0${(di % 6) + 1}-1${di}`,
-        author: "HOD Office",
-      });
+      ins.notices.run({ id: id("notice"), scope: "department", universityId: null, collegeId: college.id, departmentId: dept.id, title: `${d.name}: Mid-semester exams schedule released`, body: "Mid-semester examinations begin next Monday. Check the timetable on the notice board.", date: `2026-0${(di % 6) + 1}-1${di}`, author: "HOD Office" });
     });
 
-    notices.push({
-      id: id("notice"),
-      scope: "college",
-      collegeId: college.id,
-      title: `${c.name}: Annual Tech Fest registrations open`,
-      body: "Register your team for the annual inter-departmental tech fest before the deadline.",
-      date: "2026-06-15",
-      author: "Principal Office",
-    });
+    ins.notices.run({ id: id("notice"), scope: "college", universityId: null, collegeId: college.id, departmentId: null, title: `${c.name}: Annual Tech Fest registrations open`, body: "Register your team for the annual inter-departmental tech fest before the deadline.", date: "2026-06-15", author: "Principal Office" });
   });
 
-  notices.push({
-    id: id("notice"),
-    scope: "university",
-    universityId: university.id,
-    title: "University convocation ceremony announced",
-    body: "The annual convocation will be held in the central auditorium. All colleges to confirm attendance.",
-    date: "2026-06-01",
-    author: "Registrar",
-  });
+  ins.notices.run({ id: id("notice"), scope: "university", universityId: university.id, collegeId: null, departmentId: null, title: "University convocation ceremony announced", body: "The annual convocation will be held in the central auditorium. All colleges to confirm attendance.", date: "2026-06-01", author: "Registrar" });
 
-  return { university, colleges, departments, users, courses, enrollments, attendance, results, notices };
+  // pending admission applications (queue for college #1)
+  const firstCollege = db.prepare("SELECT id FROM colleges LIMIT 1").get().id;
+  const firstDept = db.prepare("SELECT id FROM departments WHERE collegeId=? LIMIT 1").get(firstCollege).id;
+  for (let a = 0; a < 4; a++) {
+    ins.applications.run({ id: id("app"), name: fullName(a + 200), email: `applicant${a + 1}@gmail.com`, phone: `98${String(between(a, 10000000, 99999999))}`, collegeId: firstCollege, departmentId: firstDept, status: "pending", appliedAt: "2026-06-25" });
+  }
+
+  // a couple of notifications for the demo university admin
+  const uniAdmin = db.prepare("SELECT id FROM users WHERE role='university' LIMIT 1").get().id;
+  ins.notifications.run({ id: id("ntf"), userId: uniAdmin, text: "4 new admission applications are pending review.", link: "/university/admissions", read: 0, createdAt: "2026-06-25" });
+  ins.notifications.run({ id: id("ntf"), userId: uniAdmin, text: "Welcome to CampusOS.", link: "/university", read: 1, createdAt: "2026-06-01" });
+}
+
+export function seedIfEmpty() {
+  if (isEmpty()) {
+    db.transaction(generate)();
+    console.log("Database seeded with dummy data.");
+  }
+}
+
+export function reseed() {
+  wipe();
+  db.transaction(generate)();
+  console.log("Database reset and re-seeded.");
 }
