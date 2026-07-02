@@ -1,0 +1,83 @@
+import { Routes, Route, Navigate } from "react-router-dom";
+import { ToastProvider } from "./components/ui/index.jsx";
+import ProtectedRoute from "./routes/ProtectedRoute.jsx";
+import DashboardShell from "./components/layout/DashboardShell.jsx";
+import { useAuth, HOME_BY_ROLE } from "./context/AuthContext.jsx";
+
+import Login from "./pages/Login.jsx";
+import DashboardHome from "./pages/DashboardHome.jsx";
+
+// University
+import Colleges from "./pages/university/Colleges.jsx";
+import Analytics from "./pages/university/Analytics.jsx";
+// College
+import Departments from "./pages/college/Departments.jsx";
+// HOD
+import Courses from "./pages/hod/Courses.jsx";
+import HodResults from "./pages/hod/Results.jsx";
+// Student
+import MyCourses from "./pages/student/Courses.jsx";
+import Attendance from "./pages/student/Attendance.jsx";
+import StudentResults from "./pages/student/Results.jsx";
+import Timetable from "./pages/student/Timetable.jsx";
+// Shared
+import NoticesPage from "./pages/shared/NoticesPage.jsx";
+import PeopleTable from "./pages/shared/PeopleTable.jsx";
+
+// wraps a role's section in the shell + guard
+const Section = ({ role }) => (
+  <ProtectedRoute allow={[role]}>
+    <DashboardShell />
+  </ProtectedRoute>
+);
+
+export default function App() {
+  const { user } = useAuth();
+
+  return (
+    <ToastProvider>
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route path="/" element={<Navigate to={user ? HOME_BY_ROLE[user.role] : "/login"} replace />} />
+
+        {/* University */}
+        <Route path="/university" element={<Section role="university" />}>
+          <Route index element={<DashboardHome />} />
+          <Route path="colleges" element={<Colleges />} />
+          <Route path="analytics" element={<Analytics />} />
+          <Route path="notices" element={<NoticesPage />} />
+        </Route>
+
+        {/* College */}
+        <Route path="/college" element={<Section role="college" />}>
+          <Route index element={<DashboardHome />} />
+          <Route path="departments" element={<Departments />} />
+          <Route path="faculty" element={<PeopleTable kind="faculty" title="Faculty" subtitle="Teaching staff across your college." />} />
+          <Route path="students" element={<PeopleTable kind="students" title="Students" subtitle="All students enrolled in your college." />} />
+          <Route path="notices" element={<NoticesPage />} />
+        </Route>
+
+        {/* HOD */}
+        <Route path="/hod" element={<Section role="hod" />}>
+          <Route index element={<DashboardHome />} />
+          <Route path="courses" element={<Courses />} />
+          <Route path="faculty" element={<PeopleTable kind="faculty" title="Department Faculty" subtitle="Faculty in your department." />} />
+          <Route path="students" element={<PeopleTable kind="students" title="Department Students" subtitle="Students in your department." />} />
+          <Route path="results" element={<HodResults />} />
+        </Route>
+
+        {/* Student */}
+        <Route path="/student" element={<Section role="student" />}>
+          <Route index element={<DashboardHome />} />
+          <Route path="courses" element={<MyCourses />} />
+          <Route path="attendance" element={<Attendance />} />
+          <Route path="results" element={<StudentResults />} />
+          <Route path="timetable" element={<Timetable />} />
+          <Route path="notices" element={<NoticesPage />} />
+        </Route>
+
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </ToastProvider>
+  );
+}

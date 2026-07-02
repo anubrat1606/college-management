@@ -1,0 +1,61 @@
+import { Router } from "express";
+import { authenticate } from "../middleware/auth.js";
+import { requireRole } from "../middleware/rbac.js";
+
+import * as auth from "../controllers/authController.js";
+import { dashboard } from "../controllers/dashboardController.js";
+import * as colleges from "../controllers/collegesController.js";
+import * as departments from "../controllers/departmentsController.js";
+import * as users from "../controllers/usersController.js";
+import * as courses from "../controllers/coursesController.js";
+import * as academics from "../controllers/academicsController.js";
+import * as notices from "../controllers/noticesController.js";
+
+const router = Router();
+
+// ---- public ----
+router.post("/auth/login", auth.login);
+
+// ---- everything below requires a valid token ----
+router.use(authenticate);
+
+router.get("/auth/me", auth.me);
+router.get("/dashboard", dashboard);
+
+// Colleges — University manages; college admin can read own
+router.get("/colleges", colleges.list);
+router.post("/colleges", requireRole("university"), colleges.create);
+router.put("/colleges/:id", requireRole("university"), colleges.update);
+router.delete("/colleges/:id", requireRole("university"), colleges.remove);
+
+// Departments — University + College manage (scoped in controller)
+router.get("/departments", departments.list);
+router.post("/departments", requireRole("university", "college"), departments.create);
+router.put("/departments/:id", requireRole("university", "college"), departments.update);
+router.delete("/departments/:id", requireRole("university", "college"), departments.remove);
+
+// Users — scoped lists
+router.get("/users", requireRole("university", "college", "hod"), users.list);
+router.get("/students", requireRole("university", "college", "hod"), users.students);
+router.get("/faculty", requireRole("university", "college", "hod"), users.faculty);
+
+// Courses — HOD manages own dept; others read scoped
+router.get("/courses", courses.list);
+router.post("/courses", requireRole("hod"), courses.create);
+router.put("/courses/:id", requireRole("hod"), courses.update);
+router.delete("/courses/:id", requireRole("hod"), courses.remove);
+
+// Academics — student self-service
+router.get("/me/attendance", requireRole("student"), academics.myAttendance);
+router.get("/me/results", requireRole("student"), academics.myResults);
+router.get("/me/timetable", requireRole("student"), academics.myTimetable);
+
+// Academics — HOD/College/University course views
+router.get("/courses/:courseId/attendance", requireRole("university", "college", "hod"), academics.courseAttendance);
+router.get("/courses/:courseId/results", requireRole("university", "college", "hod"), academics.courseResults);
+router.put("/results/:id", requireRole("hod"), academics.editResult);
+
+// Notices — everyone (scoped)
+router.get("/notices", notices.list);
+
+export default router;

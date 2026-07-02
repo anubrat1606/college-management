@@ -1,0 +1,93 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ---- Design tokens (from ui-ux-pro-max: Data-Dense Dashboard) ---- */
+@layer base {
+  :root {
+    --primary: 37 99 235; /* #2563EB */
+    --secondary: 59 130 246; /* #3B82F6 */
+    --accent: 5 150 105; /* #059669 */
+    --background: 248 250 252; /* #F8FAFC */
+    --surface: 255 255 255;
+    --foreground: 15 23 42; /* #0F172A */
+    --muted: 241 245 253; /* #F1F5FD */
+    --muted-fg: 100 116 139; /* slate-500 */
+    --border: 228 236 252; /* #E4ECFC */
+    --destructive: 220 38 38; /* #DC2626 */
+  }
+
+  .dark {
+    --primary: 96 165 250; /* lighter blue for dark bg */
+    --secondary: 59 130 246;
+    --accent: 52 211 153;
+    --background: 8 12 24;
+    --surface: 17 24 39;
+    --foreground: 226 232 240;
+    --muted: 30 41 59;
+    --muted-fg: 148 163 184;
+    --border: 39 51 74;
+    --destructive: 248 113 113;
+  }
+
+  * {
+    border-color: rgb(var(--border));
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-feature-settings: "cv11", "ss01";
+  }
+
+  ::selection {
+    background: rgb(var(--primary) / 0.2);
+  }
+
+  /* thin scrollbars */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgb(var(--muted-fg) / 0.3);
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgb(var(--muted-fg) / 0.5);
+    background-clip: content-box;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-xl border border-border bg-surface shadow-card;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+    @apply font-mono;
+  }
+  .focus-ring {
+    @apply outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background;
+  }
+  .skeleton {
+    @apply relative overflow-hidden rounded-md bg-muted;
+  }
+  .skeleton::after {
+    content: "";
+    @apply absolute inset-0 -translate-x-full;
+    background: linear-gradient(90deg, transparent, rgb(var(--foreground) / 0.06), transparent);
+    animation: shimmer 1.4s infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
