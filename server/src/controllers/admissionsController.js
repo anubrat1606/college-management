@@ -1,0 +1,55 @@
+import {
+  createApplication,
+  listApplications,
+  getApplication,
+  approveApplication,
+  rejectApplication,
+  listColleges,
+  getCollege,
+} from "../data/store.js";
+
+// GET /api/admissions/colleges — public: colleges to apply to
+export function publicColleges(_req, res) {
+  res.json(listColleges().map((c) => ({ id: c.id, name: c.name, city: c.city })));
+}
+
+// POST /api/admissions/apply — PUBLIC (unauthenticated). Creates a pending application only.
+export function apply(req, res) {
+  const { name, email, phone, collegeId, departmentId } = req.body || {};
+  if (!name || !email || !collegeId)
+    return res.status(400).json({ error: "name, email and collegeId are required" });
+  if (!getCollege(collegeId)) return res.status(400).json({ error: "Unknown college" });
+  const app = createApplication({ name, email, phone, collegeId, departmentId });
+  res.status(201).json({ ok: true, application: { id: app.id, status: app.status } });
+}
+
+// GET /api/admissions — college/university review queue (scoped)
+export function list(req, res) {
+  res.json(listApplications(req.user));
+}
+
+function assertScope(req, res, app) {
+  if (!app) { res.status(404).json({ error: "Application not found" }); return false; }
+  if (req.user.role === "college" && app.collegeId !== req.user.collegeId) {
+    res.status(403).json({ error: "Application outside your college" });
+    return false;
+  }
+  return true;
+}
+
+// POST /api/admissions/:id/approve — creates a student user
+export function approve(req, res) {
+  const app = getApplication(req.params.id);
+  if (!assertScope(req, res, app)) return;
+  if (app.status !== "pending") return res.status(400).json({ error: "Already processed" });
+  const result = approveApplication(app.id);
+  res.json({ ok: true, ...result });
+}
+
+// POST /api/admissions/:id/reject
+export function reject(req, res) {
+  const app = getApplication(req.params.id);
+  if (!assertScope(req, res, app)) return;
+  if (app.status !== "pending") return res.status(400).json({ error: "Already processed" });
+  res.json(rejectApplication(app.id));
+}

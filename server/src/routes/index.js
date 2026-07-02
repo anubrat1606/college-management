@@ -12,12 +12,16 @@ import * as academics from "../controllers/academicsController.js";
 import * as attendance from "../controllers/attendanceController.js";
 import * as exams from "../controllers/examsController.js";
 import * as finance from "../controllers/financeController.js";
+import * as admissions from "../controllers/admissionsController.js";
+import * as assignments from "../controllers/assignmentsController.js";
 import * as notices from "../controllers/noticesController.js";
 
 const router = Router();
 
 // ---- public ----
 router.post("/auth/login", auth.login);
+router.get("/admissions/colleges", admissions.publicColleges);
+router.post("/admissions/apply", admissions.apply);
 
 // ---- everything below requires a valid token ----
 router.use(authenticate);
@@ -79,6 +83,19 @@ router.post("/invoices/:id/pay", requireRole("student"), finance.pay);
 router.get("/payments/:id/receipt.pdf", requireRole("student", "college", "university"), finance.receipt);
 router.get("/finance", requireRole("university", "college", "hod"), finance.summary);
 router.get("/invoices", requireRole("university", "college"), finance.invoices);
+
+// Admissions (Phase E) — college/university review queue
+router.get("/admissions", requireRole("university", "college"), admissions.list);
+router.post("/admissions/:id/approve", requireRole("university", "college"), admissions.approve);
+router.post("/admissions/:id/reject", requireRole("university", "college"), admissions.reject);
+
+// Assignments (Phase E)
+router.get("/courses/:courseId/assignments", requireRole("university", "college", "hod", "faculty", "student"), assignments.listForCourse);
+router.post("/assignments", requireRole("faculty"), assignments.create);
+router.get("/assignments/:id/submissions", requireRole("hod", "faculty"), assignments.submissions);
+router.post("/submissions/:id/grade", requireRole("hod", "faculty"), assignments.grade);
+router.get("/me/assignments", requireRole("student"), assignments.myAssignments);
+router.post("/assignments/:id/submit", requireRole("student"), assignments.submit);
 
 // Notices — everyone (scoped)
 router.get("/notices", notices.list);

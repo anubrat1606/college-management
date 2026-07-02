@@ -1,6 +1,7 @@
 import { db, all, get, run } from "./db.js";
 import { seedIfEmpty, reseed } from "./seed.js";
 import { nanoid } from "nanoid";
+import bcrypt from "bcryptjs";
 
 // Ensure data exists on first boot.
 seedIfEmpty();
@@ -303,6 +304,113 @@ export const updateCourse = (id, data) => {
   return getCourse(id);
 };
 export const deleteCourse = (id) => run("DELETE FROM courses WHERE id=?", id).changes > 0;
+
+// ---- admissions (Phase E) ----
+export const createApplication = (data) => {
+  const id = `app_${nanoid(6)}`;
+  run("INSERT INTO applications (id, name, email, phone, collegeId, departmentId, status, appliedAt) VALUES (?,?,?,?,?,?, 'pending', ?)",
+    id, data.name, data.email, data.phone || null, data.collegeId, data.departmentId || null,
+    new Date().toISOString().slice(0, 10));
+  return get("SELECT * FROM applications WHERE id = ?", id);
+};
+
+export const listApplications = (scope) => {
+  let where = "";
+  const params = [];
+  if (scope.role === "college") { where = "WHERE a.collegeId = ?"; params.push(scope.collegeId); }
+  return all(
+    `SELECT a.*, c.name AS collegeName, d.name AS departmentName
+     FROM applications a LEFT JOIN colleges c ON c.id = a.collegeId LEFT JOIN departments d ON d.id = a.departmentId
+     ${where} ORDER BY (a.status='pending') DESC, a.appliedAt DESC`,
+    ...params
+  );
+};
+
+export const getApplication = (id) => get("SELECT * FROM applications WHERE id = ?", id);
+
+// approve -> create a student user + welcome notification; returns the new user (sans hash)
+export const approveApplication = (id, { semester = 1 } = {}) => {
+  const app = getApplication(id);
+  if (!app || app.status !== "pending") return null;
+  const college = getCollege(app.collegeId);
+  const dept = getDepartment(app.departmentId) || db.prepare("SELECT * FROM departments WHERE collegeId=? LIMIT 1").get(app.collegeId);
+  const count = get("SELECT COUNT(*) AS n FROM users WHERE role='student'").n + 1;
+  const userId = `user_${nanoid(6)}`;
+  const rollNo = `${dept?.code || "GEN"}${(college?.code || "XX").slice(0, 2)}${String(count).padStart(3, "0")}`;
+  const tx = db.transaction(() => {
+    run(`INSERT INTO users (id, role, name, email, passwordHash, universityId, collegeId, departmentId, rollNo, semester, admissionYear)
+         VALUES (?, 'student', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      userId, app.name, app.email.toLowerCase(), bcrypt.hashSync("password", 8),
+      college?.universityId || null, app.collegeId, dept?.id || null, rollNo, semester, 2026);
+    run("UPDATE applications SET status='approved' WHERE id=?", id);
+    run("INSERT INTO notifications (id, userId, text, link, read, createdAt) VALUES (?,?,?,?,0,?)",
+      `ntf_${nanoid(8)}`, userId, `Welcome to ${college?.name || "CampusOS"}! Your admission is confirmed.`, "/student",
+      new Date().toISOString().slice(0, 10));
+  });
+  tx();
+  return { user: publicUser(findUserById(userId)), rollNo };
+};
+
+export const rejectApplication = (id) => {
+  const app = getApplication(id);
+  if (!app || app.status !== "pending") return null;
+  run("UPDATE applications SET status='rejected' WHERE id=?", id);
+  return getApplication(id);
+};
+
+// ---- assignments (Phase E) ----
+export const listCourseAssignments = (courseId) =>
+  all("SELECT * FROM assignments WHERE courseId = ? ORDER BY dueDate", courseId);
+
+export const getAssignment = (id) => get("SELECT * FROM assignments WHERE id = ?", id);
+
+export const createAssignment = (data) => {
+  const id = `asg_${nanoid(6)}`;
+  run("INSERT INTO assignments (id, courseId, departmentId, facultyId, title, description, dueDate, maxPoints) VALUES (?,?,?,?,?,?,?,?)",
+    id, data.courseId, data.departmentId || null, data.facultyId || null, data.title, data.description || null,
+    data.dueDate || null, data.maxPoints || 100);
+  return getAssignment(id);
+};
+
+export const listAssignmentSubmissions = (assignmentId) =>
+  all(
+    `SELECT s.*, u.name AS studentName, u.rollNo AS studentRoll
+     FROM submissions s JOIN users u ON u.id = s.studentId
+     WHERE s.assignmentId = ? ORDER BY u.rollNo`,
+    assignmentId
+  );
+
+export const gradeSubmission = (id, { grade, feedback }) => {
+  const s = get("SELECT * FROM submissions WHERE id = ?", id);
+  if (!s) return null;
+  run("UPDATE submissions SET grade=?, feedback=? WHERE id=?", grade, feedback ?? s.feedback, id);
+  return get("SELECT * FROM submissions WHERE id = ?", id);
+};
+
+// assignments for a student's enrolled courses, with their submission (if any)
+export const getStudentAssignments = (studentId) =>
+  all(
+    `SELECT a.*, c.title AS courseTitle, c.code AS courseCode,
+            sub.id AS submissionId, sub.text AS submissionText, sub.submittedAt, sub.grade, sub.feedback
+     FROM assignments a
+     JOIN enrollments e ON e.courseId = a.courseId AND e.studentId = ?
+     JOIN courses c ON c.id = a.courseId
+     LEFT JOIN submissions sub ON sub.assignmentId = a.id AND sub.studentId = ?
+     ORDER BY a.dueDate`,
+    studentId, studentId
+  );
+
+export const submitAssignment = (assignmentId, studentId, text) => {
+  const existing = get("SELECT * FROM submissions WHERE assignmentId=? AND studentId=?", assignmentId, studentId);
+  if (existing) {
+    run("UPDATE submissions SET text=?, submittedAt=? WHERE id=?", text, new Date().toISOString().slice(0, 10), existing.id);
+    return get("SELECT * FROM submissions WHERE id=?", existing.id);
+  }
+  const id = `sub_${nanoid(8)}`;
+  run("INSERT INTO submissions (id, assignmentId, studentId, text, submittedAt) VALUES (?,?,?,?,?)",
+    id, assignmentId, studentId, text, new Date().toISOString().slice(0, 10));
+  return get("SELECT * FROM submissions WHERE id=?", id);
+};
 
 export const updateResult = (id, data) => {
   const r = get("SELECT * FROM results WHERE id=?", id);

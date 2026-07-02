@@ -20,16 +20,19 @@ import Exams from "./pages/hod/Exams.jsx";
 import TakeAttendance from "./pages/faculty/TakeAttendance.jsx";
 import EnterMarks from "./pages/faculty/EnterMarks.jsx";
 import FacultyCourses from "./pages/faculty/Courses.jsx";
+import FacultyAssignments from "./pages/faculty/Assignments.jsx";
 // Student
 import MyCourses from "./pages/student/Courses.jsx";
 import Attendance from "./pages/student/Attendance.jsx";
 import StudentResults from "./pages/student/Results.jsx";
 import Timetable from "./pages/student/Timetable.jsx";
 import Fees from "./pages/student/Fees.jsx";
+import StudentAssignments from "./pages/student/Assignments.jsx";
 // Shared
 import NoticesPage from "./pages/shared/NoticesPage.jsx";
 import PeopleTable from "./pages/shared/PeopleTable.jsx";
 import Finance from "./pages/shared/Finance.jsx";
+import Admissions from "./pages/shared/Admissions.jsx";
 
 // wraps a role's section in the shell + guard
 const Section = ({ role }) => (
@@ -53,6 +56,7 @@ export default function App() {
           <Route path="colleges" element={<Colleges />} />
           <Route path="analytics" element={<Analytics />} />
           <Route path="finance" element={<Finance />} />
+          <Route path="admissions" element={<Admissions />} />
           <Route path="notices" element={<NoticesPage />} />
         </Route>
 
@@ -63,6 +67,7 @@ export default function App() {
           <Route path="faculty" element={<PeopleTable kind="faculty" title="Faculty" subtitle="Teaching staff across your college." />} />
           <Route path="students" element={<PeopleTable kind="students" title="Students" subtitle="All students enrolled in your college." />} />
           <Route path="finance" element={<Finance />} />
+          <Route path="admissions" element={<Admissions />} />
           <Route path="notices" element={<NoticesPage />} />
         </Route>
 
@@ -81,6 +86,7 @@ export default function App() {
           <Route index element={<DashboardHome />} />
           <Route path="attendance" element={<TakeAttendance />} />
           <Route path="marks" element={<EnterMarks />} />
+          <Route path="assignments" element={<FacultyAssignments />} />
           <Route path="courses" element={<FacultyCourses />} />
           <Route path="students" element={<PeopleTable kind="students" title="My Students" subtitle="Students across the courses you teach." />} />
         </Route>
@@ -92,6 +98,7 @@ export default function App() {
           <Route path="attendance" element={<Attendance />} />
           <Route path="results" element={<StudentResults />} />
           <Route path="fees" element={<Fees />} />
+          <Route path="assignments" element={<StudentAssignments />} />
           <Route path="timetable" element={<Timetable />} />
           <Route path="notices" element={<NoticesPage />} />
         </Route>

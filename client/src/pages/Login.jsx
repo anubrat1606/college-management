@@ -1,9 +1,10 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { GraduationCap, ShieldCheck, Loader2, ArrowRight } from "lucide-react";
+import { GraduationCap, ShieldCheck, Loader2, ArrowRight, UserPlus, CheckCircle2 } from "lucide-react";
 import { useAuth, HOME_BY_ROLE } from "../context/AuthContext.jsx";
-import { Field } from "../components/ui/index.jsx";
+import { Field, Select, Button, Modal, useToast } from "../components/ui/index.jsx";
 import { useTheme } from "../lib/useTheme.js";
+import api from "../lib/api.js";
 
 const DEMO = [
   { role: "University", email: "university@campus.edu", tone: "from-blue-500 to-indigo-600" },
@@ -21,6 +22,7 @@ export default function Login() {
   const [password, setPassword] = useState("password");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [applyOpen, setApplyOpen] = useState(false);
 
   // redirect already-authenticated users to their home (in an effect, not during render)
   useEffect(() => {
@@ -136,9 +138,85 @@ export default function Login() {
                 </button>
               ))}
             </div>
+
+            <button
+              onClick={() => setApplyOpen(true)}
+              className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-border px-3 py-2.5 text-sm font-medium text-muted-fg transition-colors hover:bg-muted hover:text-foreground focus-ring cursor-pointer"
+            >
+              <UserPlus size={16} /> New student? Apply for admission
+            </button>
           </div>
         </div>
       </div>
+
+      <ApplyModal open={applyOpen} onClose={() => setApplyOpen(false)} />
     </div>
+  );
+}
+
+function ApplyModal({ open, onClose }) {
+  const { push } = useToast();
+  const [colleges, setColleges] = useState([]);
+  const [form, setForm] = useState({ name: "", email: "", phone: "", collegeId: "" });
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      api.get("/admissions/colleges").then((r) => {
+        setColleges(r.data);
+        setForm((f) => ({ ...f, collegeId: r.data[0]?.id || "" }));
+      });
+      setDone(false);
+      setForm({ name: "", email: "", phone: "", collegeId: "" });
+    }
+  }, [open]);
+
+  const apply = async () => {
+    setBusy(true);
+    try {
+      await api.post("/admissions/apply", form);
+      setDone(true);
+      push("Application submitted");
+    } catch (e) {
+      push(e.response?.data?.error || "Failed to apply", "destructive");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Apply for Admission"
+      footer={done ? (
+        <Button onClick={onClose}>Done</Button>
+      ) : (
+        <>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button onClick={apply} disabled={busy || !form.name || !form.email || !form.collegeId}>
+            {busy ? "Submitting…" : "Submit application"}
+          </Button>
+        </>
+      )}
+    >
+      {done ? (
+        <div className="flex flex-col items-center gap-2 py-4 text-center">
+          <span className="grid h-12 w-12 place-items-center rounded-full bg-accent/10 text-accent"><CheckCircle2 size={26} /></span>
+          <p className="font-medium">Application received</p>
+          <p className="max-w-xs text-sm text-muted-fg">The college will review your application. Once approved, you can sign in with the email you provided.</p>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          <Field label="Full name" id="apName" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Your name" />
+          <Field label="Email" id="apEmail" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="you@example.com" hint="You'll sign in with this once approved." />
+          <Field label="Phone (optional)" id="apPhone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="98765 43210" />
+          <Select label="College" id="apCollege" value={form.collegeId} onChange={(e) => setForm({ ...form, collegeId: e.target.value })}>
+            {colleges.map((c) => <option key={c.id} value={c.id}>{c.name} — {c.city}</option>)}
+          </Select>
+        </div>
+      )}
+    </Modal>
   );
 }
