@@ -4,7 +4,7 @@ import { useFetch } from "../../lib/useFetch.js";
 import api from "../../lib/api.js";
 import PageHeader from "../../components/ui/PageHeader.jsx";
 import { Card, DataTable, Select, Skeleton, Badge, EmptyState, useToast } from "../../components/ui/index.jsx";
-import { initials, attendanceTone } from "../../lib/format.js";
+import { initials } from "../../lib/format.js";
 
 const GRADES = ["O", "A+", "A", "B+", "B", "C", "F"];
 const gradeTone = (g) => (["O", "A+", "A"].includes(g) ? "accent" : g === "F" ? "destructive" : "primary");

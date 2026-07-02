@@ -40,7 +40,7 @@ export function BarCard({ data, keys, colors }) {
         <YAxis tick={AXIS} tickLine={false} axisLine={false} allowDecimals={false} />
         <Tooltip content={<TipBox />} cursor={{ fill: "rgb(var(--muted) / 0.6)" }} />
         {keys.map((k, i) => (
-          <Bar key={k} dataKey={k} radius={[6, 6, 0, 0]} fill={(colors || PALETTE)[i]} maxBarSize={44} />
+          <Bar key={k} dataKey={k} radius={[6, 6, 0, 0]} fill={(colors || PALETTE)[i]} maxBarSize={44} isAnimationActive={false} />
         ))}
       </BarChart>
     </ResponsiveContainer>
