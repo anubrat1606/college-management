@@ -32,11 +32,13 @@ export const NAV = {
     { to: "/hod/courses", label: "Courses", icon: BookOpen },
     { to: "/hod/faculty", label: "Faculty", icon: Users },
     { to: "/hod/students", label: "Students", icon: GraduationCap },
+    { to: "/hod/exams", label: "Exams", icon: CalendarDays },
     { to: "/hod/results", label: "Results", icon: Award },
   ],
   faculty: [
     { to: "/faculty", label: "Dashboard", icon: LayoutDashboard, end: true },
     { to: "/faculty/attendance", label: "Take Attendance", icon: ClipboardCheck },
+    { to: "/faculty/marks", label: "Enter Marks", icon: Award },
     { to: "/faculty/courses", label: "My Courses", icon: BookOpen },
     { to: "/faculty/students", label: "My Students", icon: GraduationCap },
   ],

@@ -10,6 +10,7 @@ import * as users from "../controllers/usersController.js";
 import * as courses from "../controllers/coursesController.js";
 import * as academics from "../controllers/academicsController.js";
 import * as attendance from "../controllers/attendanceController.js";
+import * as exams from "../controllers/examsController.js";
 import * as notices from "../controllers/noticesController.js";
 
 const router = Router();
@@ -61,6 +62,15 @@ router.post("/attendance/sessions", requireRole("faculty", "hod"), attendance.ta
 router.get("/courses/:courseId/attendance", requireRole("university", "college", "hod", "faculty"), academics.courseAttendance);
 router.get("/courses/:courseId/results", requireRole("university", "college", "hod", "faculty"), academics.courseResults);
 router.put("/results/:id", requireRole("hod"), academics.editResult);
+
+// Exams & marks (Phase C)
+router.get("/courses/:courseId/exams", requireRole("university", "college", "hod", "faculty"), exams.list);
+router.post("/exams", requireRole("hod"), exams.create);
+router.get("/exams/:examId/marks", requireRole("university", "college", "hod", "faculty"), exams.marks);
+router.post("/exams/:examId/marks", requireRole("hod", "faculty"), exams.saveMarks);
+router.get("/me/exam-marks", requireRole("student"), exams.myMarks);
+router.get("/me/marksheet.pdf", requireRole("student"), exams.myMarksheet);
+router.get("/students/:id/marksheet.pdf", requireRole("university", "college", "hod"), exams.studentMarksheet);
 
 // Notices — everyone (scoped)
 router.get("/notices", notices.list);

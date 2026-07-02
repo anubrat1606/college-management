@@ -133,6 +133,43 @@ export const getStudentAttendanceSessions = (studentId) =>
     studentId
   );
 
+// ---- exams & marks (Phase C) ----
+export const listCourseExams = (courseId) =>
+  all("SELECT * FROM exams WHERE courseId = ? ORDER BY date", courseId);
+
+export const getExam = (id) => get("SELECT * FROM exams WHERE id = ?", id);
+
+export const createExam = (data) => {
+  const id = `exam_${nanoid(6)}`;
+  run("INSERT INTO exams (id, courseId, departmentId, name, type, date, maxMarks) VALUES (?,?,?,?,?,?,?)",
+    id, data.courseId, data.departmentId || null, data.name, data.type || "midterm", data.date || null, data.maxMarks || 100);
+  return getExam(id);
+};
+
+export const getExamMarks = (examId) =>
+  all(
+    `SELECT em.*, u.name AS studentName, u.rollNo AS studentRoll
+     FROM exam_marks em JOIN users u ON u.id = em.studentId
+     WHERE em.examId = ? ORDER BY u.rollNo`,
+    examId
+  );
+
+// insert-or-update a student's marks for an exam
+export const upsertExamMark = (examId, courseId, studentId, marks) => {
+  const existing = get("SELECT id FROM exam_marks WHERE examId = ? AND studentId = ?", examId, studentId);
+  if (existing) run("UPDATE exam_marks SET marks = ? WHERE id = ?", marks, existing.id);
+  else run("INSERT INTO exam_marks (id, examId, studentId, courseId, marks) VALUES (?,?,?,?,?)",
+    `mark_${nanoid(8)}`, examId, studentId, courseId, marks);
+};
+
+export const getStudentExamMarks = (studentId) =>
+  all(
+    `SELECT em.marks, e.name AS examName, e.type, e.maxMarks, e.date, c.title AS courseTitle, c.code AS courseCode, c.id AS courseId
+     FROM exam_marks em JOIN exams e ON e.id = em.examId JOIN courses c ON c.id = em.courseId
+     WHERE em.studentId = ? ORDER BY c.code, e.date`,
+    studentId
+  );
+
 // ---- results ----
 export const getStudentResults = (studentId) =>
   all("SELECT * FROM results WHERE studentId = ?", studentId);
