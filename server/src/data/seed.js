@@ -73,6 +73,7 @@ prep("notices", ["id", "scope", "universityId", "collegeId", "departmentId", "ti
 prep("notifications", ["id", "userId", "text", "link", "read", "createdAt"]);
 prep("activity_log", ["id", "actorId", "actorName", "role", "action", "entity", "collegeId", "departmentId", "at"]);
 prep("timetable_slots", ["id", "courseId", "departmentId", "facultyId", "day", "startTime", "endTime", "room"]);
+prep("leave_requests", ["id", "userId", "userName", "role", "collegeId", "departmentId", "fromDate", "toDate", "reason", "status", "createdAt"]);
 
 const U = (row) => ins.users.run({ title: null, rollNo: null, semester: null, admissionYear: null, ...row });
 
@@ -252,6 +253,19 @@ function generate() {
     { actor: demoFaculty.id, name: "Faculty", role: "faculty", action: "graded submissions", entity: "Data Structures: Problem Set", cid: demoFaculty.collegeId, did: demoFaculty.departmentId, at: "2026-06-24T16:20:00Z" },
   ];
   acts.forEach((a) => ins.activity_log.run({ id: id("act"), actorId: a.actor, actorName: a.name, role: a.role, action: a.action, entity: a.entity, collegeId: a.cid, departmentId: a.did, at: a.at }));
+
+  // leave requests in the demo HOD's department (queue to review)
+  const demoStudentFull = db.prepare("SELECT * FROM users WHERE email='student@campus.edu'").get();
+  const demoFacultyFull = db.prepare("SELECT * FROM users WHERE email='faculty@campus.edu'").get();
+  const leaves = [
+    { u: demoStudentFull, from: "2026-07-10", to: "2026-07-12", reason: "Family function", status: "pending" },
+    { u: demoFacultyFull, from: "2026-07-15", to: "2026-07-16", reason: "Medical appointment", status: "pending" },
+    { u: demoStudentFull, from: "2026-05-02", to: "2026-05-03", reason: "Sports meet", status: "approved" },
+  ];
+  leaves.forEach((l) => ins.leave_requests.run({
+    id: id("leave"), userId: l.u.id, userName: l.u.name, role: l.u.role, collegeId: l.u.collegeId,
+    departmentId: l.u.departmentId, fromDate: l.from, toDate: l.to, reason: l.reason, status: l.status, createdAt: "2026-06-20",
+  }));
 }
 
 export function seedIfEmpty() {

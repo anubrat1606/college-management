@@ -16,6 +16,7 @@ import * as admissions from "../controllers/admissionsController.js";
 import * as assignments from "../controllers/assignmentsController.js";
 import * as engagement from "../controllers/engagementController.js";
 import * as timetable from "../controllers/timetableController.js";
+import * as leave from "../controllers/leaveController.js";
 import * as notices from "../controllers/noticesController.js";
 
 const router = Router();
@@ -98,6 +99,12 @@ router.get("/assignments/:id/submissions", requireRole("hod", "faculty"), assign
 router.post("/submissions/:id/grade", requireRole("hod", "faculty"), assignments.grade);
 router.get("/me/assignments", requireRole("student"), assignments.myAssignments);
 router.post("/assignments/:id/submit", requireRole("student"), assignments.submit);
+
+// Leave management (Feature H)
+router.post("/leave", requireRole("student", "faculty"), leave.apply);
+router.get("/me/leave", requireRole("student", "faculty"), leave.mine);
+router.get("/leave", requireRole("hod", "college"), leave.queue);
+router.post("/leave/:id/decide", requireRole("hod", "college"), leave.decide);
 
 // Timetable (Feature G) — scoped read; HOD builds with conflict detection
 router.get("/timetable", requireRole("university", "college", "hod", "faculty", "student"), timetable.list);

@@ -37,6 +37,8 @@ import Finance from "./pages/shared/Finance.jsx";
 import Admissions from "./pages/shared/Admissions.jsx";
 import Profile from "./pages/shared/Profile.jsx";
 import Activity from "./pages/shared/Activity.jsx";
+import MyLeave from "./pages/shared/MyLeave.jsx";
+import LeaveRequests from "./pages/shared/LeaveRequests.jsx";
 
 // wraps a role's section in the shell + guard
 const Section = ({ role }) => (
@@ -88,6 +90,7 @@ export default function App() {
           <Route path="exams" element={<Exams />} />
           <Route path="timetable" element={<HodTimetable />} />
           <Route path="results" element={<HodResults />} />
+          <Route path="leave" element={<LeaveRequests />} />
           <Route path="activity" element={<Activity />} />
           <Route path="profile" element={<Profile />} />
         </Route>
@@ -101,6 +104,7 @@ export default function App() {
           <Route path="timetable" element={<FacultyTimetable />} />
           <Route path="courses" element={<FacultyCourses />} />
           <Route path="students" element={<PeopleTable kind="students" title="My Students" subtitle="Students across the courses you teach." />} />
+          <Route path="leave" element={<MyLeave />} />
           <Route path="profile" element={<Profile />} />
         </Route>
 
@@ -112,6 +116,7 @@ export default function App() {
           <Route path="results" element={<StudentResults />} />
           <Route path="fees" element={<Fees />} />
           <Route path="assignments" element={<StudentAssignments />} />
+          <Route path="leave" element={<MyLeave />} />
           <Route path="timetable" element={<Timetable />} />
           <Route path="notices" element={<NoticesPage />} />
           <Route path="profile" element={<Profile />} />

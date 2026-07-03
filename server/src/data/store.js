@@ -305,6 +305,43 @@ export const updateCourse = (id, data) => {
 };
 export const deleteCourse = (id) => run("DELETE FROM courses WHERE id=?", id).changes > 0;
 
+// ---- leave management (Feature H) ----
+export const createLeaveRequest = (user, { fromDate, toDate, reason }) => {
+  const id = `leave_${nanoid(6)}`;
+  run(
+    `INSERT INTO leave_requests (id, userId, userName, role, collegeId, departmentId, fromDate, toDate, reason, status, createdAt)
+     VALUES (?,?,?,?,?,?,?,?,?, 'pending', ?)`,
+    id, user.id, user.name, user.role, user.collegeId || null, user.departmentId || null,
+    fromDate, toDate, reason || null, new Date().toISOString().slice(0, 10)
+  );
+  return get("SELECT * FROM leave_requests WHERE id = ?", id);
+};
+
+export const getMyLeave = (userId) =>
+  all("SELECT * FROM leave_requests WHERE userId = ? ORDER BY createdAt DESC", userId);
+
+export const getLeaveRequest = (id) => get("SELECT * FROM leave_requests WHERE id = ?", id);
+
+// review queue — HOD sees own department; college sees own college
+export const listLeaveQueue = (scope) => {
+  let where = "";
+  const params = [];
+  if (scope.role === "hod") { where = "WHERE departmentId = ?"; params.push(scope.departmentId); }
+  else if (scope.role === "college") { where = "WHERE collegeId = ?"; params.push(scope.collegeId); }
+  return all(
+    `SELECT * FROM leave_requests ${where} ORDER BY (status='pending') DESC, createdAt DESC`,
+    ...params
+  );
+};
+
+export const decideLeave = (id, status, deciderName) => {
+  const lr = getLeaveRequest(id);
+  if (!lr || lr.status !== "pending") return null;
+  run("UPDATE leave_requests SET status = ?, decidedBy = ? WHERE id = ?", status, deciderName, id);
+  createNotification(lr.userId, `Your leave request (${lr.fromDate} → ${lr.toDate}) was ${status}.`, null);
+  return getLeaveRequest(id);
+};
+
 // ---- timetable (Feature G) ----
 const slotWithCourse = `
   SELECT t.*, c.title AS courseTitle, c.code AS courseCode, u.name AS facultyName
