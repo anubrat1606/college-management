@@ -5,6 +5,7 @@ import api from "../../lib/api.js";
 import PageHeader from "../../components/ui/PageHeader.jsx";
 import KpiCard from "../../components/ui/KpiCard.jsx";
 import { Card, Skeleton, EmptyState, Badge, Button, useToast } from "../../components/ui/index.jsx";
+import ExportButton from "../../components/ui/ExportButton.jsx";
 import { initials } from "../../lib/format.js";
 
 const statusTone = { pending: "primary", approved: "accent", rejected: "destructive" };
@@ -32,7 +33,25 @@ export default function Admissions() {
 
   return (
     <div>
-      <PageHeader title="Admissions" subtitle="Review and process new student applications." />
+      <PageHeader
+        title="Admissions"
+        subtitle="Review and process new student applications."
+        action={
+          <ExportButton
+            filename="admissions"
+            rows={data}
+            columns={[
+              { header: "Name", value: (r) => r.name },
+              { header: "Email", value: (r) => r.email },
+              { header: "Phone", value: (r) => r.phone },
+              { header: "College", value: (r) => r.collegeName },
+              { header: "Department", value: (r) => r.departmentName },
+              { header: "Status", value: (r) => r.status },
+              { header: "Applied", value: (r) => r.appliedAt },
+            ]}
+          />
+        }
+      />
 
       <div className="mb-6 grid grid-cols-3 gap-4">
         <KpiCard label="Pending" value={pending.length} icon="award" />

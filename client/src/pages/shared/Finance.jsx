@@ -3,6 +3,7 @@ import PageHeader from "../../components/ui/PageHeader.jsx";
 import KpiCard from "../../components/ui/KpiCard.jsx";
 import { Card, SectionTitle, Skeleton, DataTable, Badge } from "../../components/ui/index.jsx";
 import { BarCard } from "../../components/charts/Charts.jsx";
+import ExportButton from "../../components/ui/ExportButton.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 
 const money = (n) => "₹" + Number(n).toLocaleString("en-IN");
@@ -50,7 +51,24 @@ export default function Finance() {
         </Card>
       )}
 
-      <SectionTitle title="Invoices" subtitle="All fee invoices in your scope." />
+      <SectionTitle
+        title="Invoices"
+        subtitle="All fee invoices in your scope."
+        action={
+          <ExportButton
+            filename="invoices"
+            rows={invoices}
+            columns={[
+              { header: "Student", value: (r) => r.studentName },
+              { header: "Roll No", value: (r) => r.studentRoll },
+              { header: "Invoice", value: (r) => r.title },
+              { header: "Amount", value: (r) => r.amount },
+              { header: "Due Date", value: (r) => r.dueDate },
+              { header: "Status", value: (r) => r.status },
+            ]}
+          />
+        }
+      />
       <Card className="p-0 overflow-hidden">
         {invLoading ? (
           <div className="space-y-2 p-5">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-12" />)}</div>

@@ -2,6 +2,7 @@ import { Users, GraduationCap } from "lucide-react";
 import { useFetch } from "../../lib/useFetch.js";
 import PageHeader from "../../components/ui/PageHeader.jsx";
 import { Card, DataTable, Skeleton, Badge } from "../../components/ui/index.jsx";
+import ExportButton from "../../components/ui/ExportButton.jsx";
 import { initials } from "../../lib/format.js";
 
 // Reusable roster for students / faculty. `kind` = "students" | "faculty".
@@ -27,7 +28,33 @@ export default function PeopleTable({ kind, title, subtitle }) {
 
   return (
     <div>
-      <PageHeader title={title} subtitle={subtitle} />
+      <PageHeader
+        title={title}
+        subtitle={subtitle}
+        action={
+          <ExportButton
+            filename={kind}
+            rows={data}
+            columns={
+              isStudents
+                ? [
+                    { header: "Name", value: (r) => r.name },
+                    { header: "Email", value: (r) => r.email },
+                    { header: "Roll No", value: (r) => r.rollNo },
+                    { header: "Department", value: (r) => r.departmentName },
+                    { header: "Semester", value: (r) => r.semester },
+                  ]
+                : [
+                    { header: "Name", value: (r) => r.name },
+                    { header: "Email", value: (r) => r.email },
+                    { header: "Designation", value: (r) => r.title || (r.role === "hod" ? "Head of Dept" : "Faculty") },
+                    { header: "Department", value: (r) => r.departmentName },
+                    { header: "College", value: (r) => r.collegeName },
+                  ]
+            }
+          />
+        }
+      />
       <Card className="p-0 overflow-hidden">
         {loading ? (
           <div className="space-y-2 p-5">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-12" />)}</div>

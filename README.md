@@ -43,7 +43,7 @@ University (super-admin)   — oversees ALL colleges
 - **Library** — college manages a book catalog; students browse, borrow and return; copy counts tracked with issue/return loans
 - **Engagement** — notification bell (unread badge), scoped activity feed, notice authoring/broadcast
 - **Profile & settings** — editable profile, change password, dark-mode toggle
-- **Polished tables** — searchable, sortable, paginated rosters; charts, skeletons, empty states, toasts
+- **Polished tables** — searchable, sortable, paginated rosters with **CSV export**; charts, skeletons, empty states, toasts
 
 ---
 
