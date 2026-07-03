@@ -16,11 +16,13 @@ import Departments from "./pages/college/Departments.jsx";
 import Courses from "./pages/hod/Courses.jsx";
 import HodResults from "./pages/hod/Results.jsx";
 import Exams from "./pages/hod/Exams.jsx";
+import HodTimetable from "./pages/hod/Timetable.jsx";
 // Faculty
 import TakeAttendance from "./pages/faculty/TakeAttendance.jsx";
 import EnterMarks from "./pages/faculty/EnterMarks.jsx";
 import FacultyCourses from "./pages/faculty/Courses.jsx";
 import FacultyAssignments from "./pages/faculty/Assignments.jsx";
+import FacultyTimetable from "./pages/faculty/Timetable.jsx";
 // Student
 import MyCourses from "./pages/student/Courses.jsx";
 import Attendance from "./pages/student/Attendance.jsx";
@@ -84,6 +86,7 @@ export default function App() {
           <Route path="faculty" element={<PeopleTable kind="faculty" title="Department Faculty" subtitle="Faculty in your department." />} />
           <Route path="students" element={<PeopleTable kind="students" title="Department Students" subtitle="Students in your department." />} />
           <Route path="exams" element={<Exams />} />
+          <Route path="timetable" element={<HodTimetable />} />
           <Route path="results" element={<HodResults />} />
           <Route path="activity" element={<Activity />} />
           <Route path="profile" element={<Profile />} />
@@ -95,6 +98,7 @@ export default function App() {
           <Route path="attendance" element={<TakeAttendance />} />
           <Route path="marks" element={<EnterMarks />} />
           <Route path="assignments" element={<FacultyAssignments />} />
+          <Route path="timetable" element={<FacultyTimetable />} />
           <Route path="courses" element={<FacultyCourses />} />
           <Route path="students" element={<PeopleTable kind="students" title="My Students" subtitle="Students across the courses you teach." />} />
           <Route path="profile" element={<Profile />} />

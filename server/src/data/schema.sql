@@ -185,6 +185,34 @@ CREATE TABLE IF NOT EXISTS notices (
   author TEXT
 );
 
+-- Timetable slots (Feature G)
+CREATE TABLE IF NOT EXISTS timetable_slots (
+  id TEXT PRIMARY KEY,
+  courseId TEXT NOT NULL,
+  departmentId TEXT,
+  facultyId TEXT,
+  day TEXT NOT NULL,        -- Mon | Tue | Wed | Thu | Fri
+  startTime TEXT NOT NULL,  -- "09:00"
+  endTime TEXT NOT NULL,    -- "10:00"
+  room TEXT
+);
+
+-- Leave requests (Feature H)
+CREATE TABLE IF NOT EXISTS leave_requests (
+  id TEXT PRIMARY KEY,
+  userId TEXT NOT NULL,
+  userName TEXT,
+  role TEXT,
+  collegeId TEXT,
+  departmentId TEXT,
+  fromDate TEXT NOT NULL,
+  toDate TEXT NOT NULL,
+  reason TEXT,
+  status TEXT NOT NULL DEFAULT 'pending', -- pending | approved | rejected
+  decidedBy TEXT,
+  createdAt TEXT
+);
+
 -- Notifications & activity (Phase F)
 CREATE TABLE IF NOT EXISTS notifications (
   id TEXT PRIMARY KEY,

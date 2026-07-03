@@ -14,6 +14,7 @@ import {
   UserPlus,
   ClipboardList,
   Activity,
+  CalendarClock,
 } from "lucide-react";
 
 // Role-aware navigation — drives the sidebar and enforces which links appear.
@@ -43,6 +44,7 @@ export const NAV = {
     { to: "/hod/faculty", label: "Faculty", icon: Users },
     { to: "/hod/students", label: "Students", icon: GraduationCap },
     { to: "/hod/exams", label: "Exams", icon: CalendarDays },
+    { to: "/hod/timetable", label: "Timetable", icon: CalendarClock },
     { to: "/hod/results", label: "Results", icon: Award },
     { to: "/hod/activity", label: "Activity", icon: Activity },
   ],
@@ -51,6 +53,7 @@ export const NAV = {
     { to: "/faculty/attendance", label: "Take Attendance", icon: ClipboardCheck },
     { to: "/faculty/marks", label: "Enter Marks", icon: Award },
     { to: "/faculty/assignments", label: "Assignments", icon: ClipboardList },
+    { to: "/faculty/timetable", label: "My Timetable", icon: CalendarClock },
     { to: "/faculty/courses", label: "My Courses", icon: BookOpen },
     { to: "/faculty/students", label: "My Students", icon: GraduationCap },
   ],

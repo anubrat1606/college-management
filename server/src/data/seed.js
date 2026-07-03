@@ -72,6 +72,7 @@ prep("submissions", ["id", "assignmentId", "studentId", "text", "submittedAt", "
 prep("notices", ["id", "scope", "universityId", "collegeId", "departmentId", "title", "body", "date", "author"]);
 prep("notifications", ["id", "userId", "text", "link", "read", "createdAt"]);
 prep("activity_log", ["id", "actorId", "actorName", "role", "action", "entity", "collegeId", "departmentId", "at"]);
+prep("timetable_slots", ["id", "courseId", "departmentId", "facultyId", "day", "startTime", "endTime", "room"]);
 
 const U = (row) => ins.users.run({ title: null, rollNo: null, semester: null, admissionYear: null, ...row });
 
@@ -131,6 +132,21 @@ function generate() {
         };
         ins.courses.run(course);
         return course;
+      });
+
+      // Timetable slots — clash-free within the department (each course gets 2 weekly slots)
+      const TIMES = ["09:00", "10:00", "11:00", "12:00", "14:00"];
+      deptCourses.forEach((course, idx) => {
+        const slot1 = { day: DAYS[idx % 5], start: TIMES[idx % 5] };
+        const slot2 = { day: DAYS[(idx + 2) % 5], start: TIMES[(idx + 3) % 5] };
+        [slot1, slot2].forEach((sl) => {
+          const endH = parseInt(sl.start) + 1;
+          ins.timetable_slots.run({
+            id: id("slot"), courseId: course.id, departmentId: dept.id, facultyId: course.facultyId,
+            day: sl.day, startTime: sl.start, endTime: `${String(endH).padStart(2, "0")}:00`,
+            room: `${d.code}-${(idx % 4) + 101}`,
+          });
+        });
       });
 
       // Attendance sessions per course (12 each)

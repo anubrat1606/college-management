@@ -305,6 +305,47 @@ export const updateCourse = (id, data) => {
 };
 export const deleteCourse = (id) => run("DELETE FROM courses WHERE id=?", id).changes > 0;
 
+// ---- timetable (Feature G) ----
+const slotWithCourse = `
+  SELECT t.*, c.title AS courseTitle, c.code AS courseCode, u.name AS facultyName
+  FROM timetable_slots t
+  JOIN courses c ON c.id = t.courseId
+  LEFT JOIN users u ON u.id = t.facultyId`;
+
+export const listTimetable = (scope) => {
+  if (scope.role === "hod") return all(`${slotWithCourse} WHERE t.departmentId = ?`, scope.departmentId);
+  if (scope.role === "faculty") return all(`${slotWithCourse} WHERE t.facultyId = ?`, scope.id);
+  if (scope.role === "student")
+    return all(`${slotWithCourse} JOIN enrollments e ON e.courseId = t.courseId WHERE e.studentId = ?`, scope.id);
+  if (scope.role === "college") return all(`${slotWithCourse} WHERE c.collegeId = ?`, scope.collegeId);
+  return all(slotWithCourse);
+};
+
+export const getSlot = (id) => get("SELECT * FROM timetable_slots WHERE id = ?", id);
+
+// returns a conflict description if the proposed slot clashes, else null
+export const findSlotConflict = ({ day, startTime, endTime, facultyId, room, departmentId }) => {
+  const overlaps = (a) => day === a.day && startTime < a.endTime && endTime > a.startTime;
+  const sameDay = all("SELECT * FROM timetable_slots WHERE day = ?", day);
+  for (const a of sameDay) {
+    if (!overlaps(a)) continue;
+    if (facultyId && a.facultyId === facultyId)
+      return { type: "faculty", with: a };
+    if (room && a.room === room && a.departmentId === departmentId)
+      return { type: "room", with: a };
+  }
+  return null;
+};
+
+export const createTimetableSlot = (data) => {
+  const id = `slot_${nanoid(6)}`;
+  run("INSERT INTO timetable_slots (id, courseId, departmentId, facultyId, day, startTime, endTime, room) VALUES (?,?,?,?,?,?,?,?)",
+    id, data.courseId, data.departmentId, data.facultyId || null, data.day, data.startTime, data.endTime, data.room || null);
+  return getSlot(id);
+};
+
+export const deleteTimetableSlot = (id) => run("DELETE FROM timetable_slots WHERE id = ?", id).changes > 0;
+
 // ---- notifications & activity (Phase F) ----
 export const listNotifications = (userId) =>
   all("SELECT * FROM notifications WHERE userId = ? ORDER BY read ASC, createdAt DESC", userId);
