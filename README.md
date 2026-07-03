@@ -44,6 +44,7 @@ University (super-admin)   — oversees ALL colleges
 - **Engagement** — notification bell (unread badge), scoped activity feed, notice authoring/broadcast
 - **Profile & settings** — editable profile, change password, dark-mode toggle
 - **Polished tables** — searchable, sortable, paginated rosters with **CSV export**; charts, skeletons, empty states, toasts
+- **Cinematic landing page** at `/` — a dark-luxe "Obsidian Aurora" marketing site (Clash Display + Satoshi, WebGL 3D hero, GSAP scroll storytelling, glass bento) code-split so its 3D/animation weight never touches the app bundle
 
 ---
 

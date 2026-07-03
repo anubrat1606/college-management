@@ -1,0 +1,226 @@
+/* ============================================================
+   CampusOS — "Obsidian Aurora" marketing landing (scoped)
+   All rules live under .landing so nothing leaks into the app.
+   ============================================================ */
+
+.landing {
+  --bg-obsidian: #0a0a0f;
+  --bg-elevated: #12131a;
+  --ink-primary: #f5f6fa;
+  --ink-muted: #9aa0b4;
+  --ink-dim: #6b7089;
+  --aurora-violet: #7c5cff;
+  --aurora-cyan: #22d3ee;
+  --aurora-magenta: #f45cc9;
+  --aurora-lime: #b6ff3c;
+  --glass-stroke: rgba(255, 255, 255, 0.08);
+  --glass-fill: rgba(255, 255, 255, 0.04);
+  --aurora-gradient: linear-gradient(120deg, #7c5cff 0%, #22d3ee 50%, #f45cc9 100%);
+
+  position: relative;
+  min-height: 100dvh;
+  background: var(--bg-obsidian);
+  color: var(--ink-primary);
+  font-family: "Satoshi", system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+}
+
+.landing ::selection { background: rgba(124, 92, 255, 0.35); color: #fff; }
+
+.landing h1, .landing h2, .landing h3 {
+  font-family: "Clash Display", "Satoshi", system-ui, sans-serif;
+  font-weight: 600;
+  line-height: 1.02;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+
+.lp-eyebrow {
+  font-family: "Space Mono", "Fira Code", monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--aurora-cyan);
+}
+
+/* ---- gradient text ---- */
+.lp-grad {
+  background: var(--aurora-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ---- layout ---- */
+.lp-wrap { width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+.lp-section { position: relative; padding: 120px 0; }
+@media (max-width: 768px) { .lp-section { padding: 80px 0; } }
+
+/* ---- glass ---- */
+.lp-glass {
+  background: var(--glass-fill);
+  border: 1px solid var(--glass-stroke);
+  border-radius: 20px;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+/* ---- buttons ---- */
+.lp-btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  height: 48px; padding: 0 24px; border-radius: 999px;
+  font-family: "Satoshi", sans-serif; font-weight: 600; font-size: 0.95rem;
+  cursor: pointer; border: 0; text-decoration: none; white-space: nowrap;
+  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.25s, filter 0.25s;
+}
+.lp-btn-primary {
+  color: #0a0a0f; background: var(--aurora-gradient);
+  box-shadow: 0 8px 30px rgba(124, 92, 255, 0.35);
+}
+.lp-btn-primary:hover { filter: brightness(1.08); box-shadow: 0 10px 44px rgba(124, 92, 255, 0.5); }
+.lp-btn-ghost {
+  color: var(--ink-primary); background: var(--glass-fill);
+  border: 1px solid var(--glass-stroke); backdrop-filter: blur(12px);
+}
+.lp-btn-ghost:hover { background: rgba(255, 255, 255, 0.08); }
+.lp-btn:active { transform: scale(0.97); }
+.lp-btn-lg { height: 56px; padding: 0 32px; font-size: 1.05rem; }
+
+/* ---- animated gradient-mesh background ---- */
+.lp-mesh { position: absolute; inset: -20% -10% 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.lp-mesh::before, .lp-mesh::after {
+  content: ""; position: absolute; border-radius: 50%;
+  filter: blur(90px); opacity: 0.55; will-change: transform;
+}
+.lp-mesh::before {
+  width: 60vw; height: 60vw; top: -10%; left: -5%;
+  background: radial-gradient(circle at 30% 30%, #7c5cff, transparent 60%);
+  animation: lp-drift1 22s ease-in-out infinite alternate;
+}
+.lp-mesh::after {
+  width: 55vw; height: 55vw; top: 5%; right: -10%;
+  background: radial-gradient(circle at 60% 40%, #22d3ee, transparent 60%);
+  animation: lp-drift2 26s ease-in-out infinite alternate;
+}
+.lp-blob-magenta {
+  position: absolute; width: 45vw; height: 45vw; bottom: -20%; left: 25%;
+  border-radius: 50%; filter: blur(100px); opacity: 0.4;
+  background: radial-gradient(circle, #f45cc9, transparent 60%);
+  animation: lp-drift1 30s ease-in-out infinite alternate-reverse;
+}
+
+@keyframes lp-drift1 { from { transform: translate3d(0,0,0) scale(1); } to { transform: translate3d(6%, 8%, 0) scale(1.15); } }
+@keyframes lp-drift2 { from { transform: translate3d(0,0,0) scale(1.05); } to { transform: translate3d(-8%, 5%, 0) scale(1); } }
+
+/* fine grain / noise overlay */
+.lp-grain::after {
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* faint grid lines */
+.lp-gridlines {
+  position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background-image:
+    linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 40%, transparent 75%);
+}
+
+/* ---- content above backgrounds ---- */
+.lp-fg { position: relative; z-index: 2; }
+
+/* ---- hero ---- */
+.lp-hero-title { font-size: clamp(2.8rem, 8vw, 6rem); font-weight: 600; }
+.lp-hero-sub { max-width: 40ch; color: var(--ink-muted); font-size: clamp(1rem, 2.2vw, 1.25rem); }
+.lp-pill {
+  display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px;
+  border-radius: 999px; font-size: 0.8rem; color: var(--ink-muted);
+  background: var(--glass-fill); border: 1px solid var(--glass-stroke);
+}
+.lp-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--aurora-lime); box-shadow: 0 0 12px var(--aurora-lime); }
+
+/* ---- marquee ---- */
+.lp-marquee { display: flex; gap: 56px; width: max-content; animation: lp-scroll 32s linear infinite; }
+.lp-marquee-mask { -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
+.lp-marquee:hover { animation-play-state: paused; }
+@keyframes lp-scroll { to { transform: translateX(-50%); } }
+.lp-uni { color: var(--ink-dim); font-family: "Clash Display"; font-weight: 500; font-size: 1.15rem; white-space: nowrap; }
+
+/* ---- bento ---- */
+.lp-bento { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; }
+.lp-card {
+  position: relative; padding: 28px; border-radius: 24px; overflow: hidden;
+  background: linear-gradient(180deg, rgba(255,255,255,0.045), rgba(255,255,255,0.015));
+  border: 1px solid var(--glass-stroke); transition: transform 0.4s cubic-bezier(0.2,0.8,0.2,1), border-color 0.4s;
+}
+.lp-card:hover { transform: translateY(-4px); border-color: rgba(124,92,255,0.4); }
+.lp-card::before {
+  content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity 0.4s;
+  background: radial-gradient(400px circle at var(--mx, 50%) var(--my, 0%), rgba(124,92,255,0.18), transparent 60%);
+}
+.lp-card:hover::before { opacity: 1; }
+.lp-card-icon {
+  display: grid; place-items: center; width: 46px; height: 46px; border-radius: 12px;
+  background: rgba(124,92,255,0.14); color: var(--aurora-violet); margin-bottom: 16px;
+}
+.lp-card h3 { font-size: 1.25rem; margin-bottom: 8px; }
+.lp-card p { color: var(--ink-muted); font-size: 0.95rem; }
+.lp-col-3 { grid-column: span 3; } .lp-col-2 { grid-column: span 2; } .lp-col-4 { grid-column: span 4; } .lp-col-6 { grid-column: span 6; }
+@media (max-width: 900px) { .lp-bento { grid-template-columns: repeat(2, 1fr); } .lp-col-3,.lp-col-2,.lp-col-4,.lp-col-6 { grid-column: span 1; } }
+@media (max-width: 560px) { .lp-bento { grid-template-columns: 1fr; } }
+
+/* ---- roles ---- */
+.lp-role-active { color: var(--ink-primary); }
+.lp-role-idle { color: var(--ink-dim); }
+
+/* ---- stats ---- */
+.lp-stat-num { font-family: "Clash Display"; font-weight: 600; font-size: clamp(2.6rem, 6vw, 4.4rem); line-height: 1; }
+
+/* ---- nav ---- */
+.lp-nav {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+  transition: background 0.4s, border-color 0.4s, backdrop-filter 0.4s;
+  border-bottom: 1px solid transparent;
+}
+.lp-nav-scrolled {
+  background: rgba(10, 10, 15, 0.6); backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px); border-bottom-color: var(--glass-stroke);
+}
+.lp-nav-link { color: var(--ink-muted); text-decoration: none; font-size: 0.92rem; transition: color 0.2s; }
+.lp-nav-link:hover { color: var(--ink-primary); }
+
+/* ---- focus visibility for keyboard users ---- */
+.landing a:focus-visible, .landing button:focus-visible {
+  outline: 2px solid var(--aurora-cyan); outline-offset: 3px; border-radius: 8px;
+}
+
+/* ---- CSS orb fallback (reduced-motion / 3D loading) ---- */
+.lp-orb-fallback {
+  position: absolute; inset: 0; margin: auto; width: 62%; aspect-ratio: 1; border-radius: 50%;
+  background:
+    radial-gradient(circle at 32% 30%, rgba(182,255,60,0.5), transparent 45%),
+    radial-gradient(circle at 70% 35%, rgba(34,211,238,0.7), transparent 50%),
+    radial-gradient(circle at 50% 75%, rgba(244,92,201,0.65), transparent 55%),
+    radial-gradient(circle at 45% 50%, #7c5cff, #2a1a5c 70%);
+  box-shadow: 0 0 120px rgba(124, 92, 255, 0.5), inset 0 0 60px rgba(255,255,255,0.15);
+  filter: blur(2px);
+  animation: lp-orbspin 24s linear infinite;
+}
+@keyframes lp-orbspin { to { transform: rotate(360deg); } }
+
+/* ---- reveal helper (used when JS/GSAP unavailable) ---- */
+.lp-reveal { opacity: 0; transform: translateY(24px); }
+
+/* ---- reduced motion ---- */
+@media (prefers-reduced-motion: reduce) {
+  .landing *, .landing *::before, .landing *::after {
+    animation-duration: 0.001ms !important; animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+  .lp-reveal { opacity: 1 !important; transform: none !important; }
+}

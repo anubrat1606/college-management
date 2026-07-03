@@ -1,8 +1,12 @@
+import { Suspense, lazy } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { ToastProvider } from "./components/ui/index.jsx";
 import ProtectedRoute from "./routes/ProtectedRoute.jsx";
 import DashboardShell from "./components/layout/DashboardShell.jsx";
 import { useAuth, HOME_BY_ROLE } from "./context/AuthContext.jsx";
+
+// Public marketing landing — code-split so its animation/3D deps stay out of the app bundle
+const Landing = lazy(() => import("./pages/landing/Landing.jsx"));
 
 import Login from "./pages/Login.jsx";
 import DashboardHome from "./pages/DashboardHome.jsx";
@@ -56,7 +60,14 @@ export default function App() {
     <ToastProvider>
       <Routes>
         <Route path="/login" element={<Login />} />
-        <Route path="/" element={<Navigate to={user ? HOME_BY_ROLE[user.role] : "/login"} replace />} />
+        <Route
+          path="/"
+          element={
+            <Suspense fallback={<div style={{ minHeight: "100dvh", background: "#0a0a0f" }} />}>
+              <Landing />
+            </Suspense>
+          }
+        />
 
         {/* University */}
         <Route path="/university" element={<Section role="university" />}>
