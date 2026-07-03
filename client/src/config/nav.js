@@ -16,6 +16,7 @@ import {
   Activity,
   CalendarClock,
   CalendarOff,
+  Library as LibraryIcon,
 } from "lucide-react";
 
 // Role-aware navigation — drives the sidebar and enforces which links appear.
@@ -35,6 +36,7 @@ export const NAV = {
     { to: "/college/faculty", label: "Faculty", icon: Users },
     { to: "/college/students", label: "Students", icon: GraduationCap },
     { to: "/college/finance", label: "Finance", icon: Wallet },
+    { to: "/college/library", label: "Library", icon: LibraryIcon },
     { to: "/college/admissions", label: "Admissions", icon: UserPlus },
     { to: "/college/notices", label: "Notices", icon: Bell },
     { to: "/college/activity", label: "Activity", icon: Activity },
@@ -68,6 +70,7 @@ export const NAV = {
     { to: "/student/assignments", label: "Assignments", icon: ClipboardList },
     { to: "/student/fees", label: "Fees", icon: Wallet },
     { to: "/student/leave", label: "Leave", icon: CalendarOff },
+    { to: "/student/library", label: "Library", icon: LibraryIcon },
     { to: "/student/timetable", label: "Timetable", icon: CalendarDays },
     { to: "/student/notices", label: "Notices", icon: Bell },
   ],

@@ -213,6 +213,29 @@ CREATE TABLE IF NOT EXISTS leave_requests (
   createdAt TEXT
 );
 
+-- Library (Feature I)
+CREATE TABLE IF NOT EXISTS books (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  author TEXT,
+  isbn TEXT,
+  category TEXT,
+  collegeId TEXT,
+  totalCopies INTEGER DEFAULT 1,
+  availableCopies INTEGER DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS book_loans (
+  id TEXT PRIMARY KEY,
+  bookId TEXT NOT NULL,
+  studentId TEXT NOT NULL,
+  collegeId TEXT,
+  issuedAt TEXT,
+  dueAt TEXT,
+  returnedAt TEXT,
+  status TEXT NOT NULL DEFAULT 'issued'  -- issued | returned
+);
+
 -- Notifications & activity (Phase F)
 CREATE TABLE IF NOT EXISTS notifications (
   id TEXT PRIMARY KEY,

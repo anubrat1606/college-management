@@ -40,6 +40,7 @@ University (super-admin)   — oversees ALL colleges
 - **Assignments** — faculty create & grade; students submit and track feedback
 - **Timetable builder** — HOD schedules classes on a weekly grid; **clashes (double-booked faculty / room) are rejected** with a reason; faculty & students get a real timetable
 - **Leave management** — students & faculty request time off; HOD reviews an approve/reject queue; applicants are notified
+- **Library** — college manages a book catalog; students browse, borrow and return; copy counts tracked with issue/return loans
 - **Engagement** — notification bell (unread badge), scoped activity feed, notice authoring/broadcast
 - **Profile & settings** — editable profile, change password, dark-mode toggle
 - **Polished tables** — searchable, sortable, paginated rosters; charts, skeletons, empty states, toasts

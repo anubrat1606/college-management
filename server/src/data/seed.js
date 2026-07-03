@@ -74,6 +74,23 @@ prep("notifications", ["id", "userId", "text", "link", "read", "createdAt"]);
 prep("activity_log", ["id", "actorId", "actorName", "role", "action", "entity", "collegeId", "departmentId", "at"]);
 prep("timetable_slots", ["id", "courseId", "departmentId", "facultyId", "day", "startTime", "endTime", "room"]);
 prep("leave_requests", ["id", "userId", "userName", "role", "collegeId", "departmentId", "fromDate", "toDate", "reason", "status", "createdAt"]);
+prep("books", ["id", "title", "author", "isbn", "category", "collegeId", "totalCopies", "availableCopies"]);
+prep("book_loans", ["id", "bookId", "studentId", "collegeId", "issuedAt", "dueAt", "returnedAt", "status"]);
+
+const BOOKS = [
+  { title: "Introduction to Algorithms", author: "Cormen et al.", category: "Computer Science" },
+  { title: "Clean Code", author: "Robert C. Martin", category: "Computer Science" },
+  { title: "The Pragmatic Programmer", author: "Hunt & Thomas", category: "Computer Science" },
+  { title: "Operating System Concepts", author: "Silberschatz", category: "Computer Science" },
+  { title: "Computer Networks", author: "Tanenbaum", category: "Computer Science" },
+  { title: "Digital Design", author: "Morris Mano", category: "Electronics" },
+  { title: "Microelectronic Circuits", author: "Sedra & Smith", category: "Electronics" },
+  { title: "Engineering Mechanics", author: "R. C. Hibbeler", category: "Mechanical" },
+  { title: "Thermodynamics: An Engineering Approach", author: "Cengel", category: "Mechanical" },
+  { title: "Principles of Management", author: "Koontz", category: "Management" },
+  { title: "Sapiens", author: "Yuval Noah Harari", category: "General" },
+  { title: "The Almanack of Naval Ravikant", author: "Eric Jorgenson", category: "General" },
+];
 
 const U = (row) => ins.users.run({ title: null, rollNo: null, semester: null, admissionYear: null, ...row });
 
@@ -101,6 +118,17 @@ function generate() {
     // fee plan per college
     const plan = { id: id("plan"), name: `${college.code} Tuition ${2026}`, amount: 45000 + ci * 5000, collegeId: college.id };
     ins.fee_plans.run(plan);
+
+    // library catalog per college
+    BOOKS.forEach((b, bi) => {
+      const total = between(ci * 20 + bi, 2, 6);
+      const available = between(ci * 20 + bi + 7, Math.max(0, total - 2), total);
+      ins.books.run({
+        id: id("book"), title: b.title, author: b.author,
+        isbn: `978-${String(between(bi, 1000000000, 9999999999))}`, category: b.category,
+        collegeId: college.id, totalCopies: total, availableCopies: available,
+      });
+    });
 
     DEPARTMENTS.forEach((d, di) => {
       const dept = { id: id("dept"), universityId: university.id, collegeId: college.id, name: d.name, code: d.code, hodId: null };
@@ -266,6 +294,16 @@ function generate() {
     id: id("leave"), userId: l.u.id, userName: l.u.name, role: l.u.role, collegeId: l.u.collegeId,
     departmentId: l.u.departmentId, fromDate: l.from, toDate: l.to, reason: l.reason, status: l.status, createdAt: "2026-06-20",
   }));
+
+  // a couple of active book loans for the demo student
+  const demoBooks = db.prepare("SELECT id FROM books WHERE collegeId = ? LIMIT 2").all(demoStudentFull.collegeId);
+  demoBooks.forEach((bk, i) => {
+    ins.book_loans.run({
+      id: id("loan"), bookId: bk.id, studentId: demoStudentFull.id, collegeId: demoStudentFull.collegeId,
+      issuedAt: "2026-06-18", dueAt: "2026-07-18", returnedAt: null, status: "issued",
+    });
+    db.prepare("UPDATE books SET availableCopies = availableCopies - 1 WHERE id = ?").run(bk.id);
+  });
 }
 
 export function seedIfEmpty() {

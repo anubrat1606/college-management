@@ -12,6 +12,7 @@ import Colleges from "./pages/university/Colleges.jsx";
 import Analytics from "./pages/university/Analytics.jsx";
 // College
 import Departments from "./pages/college/Departments.jsx";
+import CollegeLibrary from "./pages/college/Library.jsx";
 // HOD
 import Courses from "./pages/hod/Courses.jsx";
 import HodResults from "./pages/hod/Results.jsx";
@@ -30,6 +31,7 @@ import StudentResults from "./pages/student/Results.jsx";
 import Timetable from "./pages/student/Timetable.jsx";
 import Fees from "./pages/student/Fees.jsx";
 import StudentAssignments from "./pages/student/Assignments.jsx";
+import StudentLibrary from "./pages/student/Library.jsx";
 // Shared
 import NoticesPage from "./pages/shared/NoticesPage.jsx";
 import PeopleTable from "./pages/shared/PeopleTable.jsx";
@@ -75,6 +77,7 @@ export default function App() {
           <Route path="faculty" element={<PeopleTable kind="faculty" title="Faculty" subtitle="Teaching staff across your college." />} />
           <Route path="students" element={<PeopleTable kind="students" title="Students" subtitle="All students enrolled in your college." />} />
           <Route path="finance" element={<Finance />} />
+          <Route path="library" element={<CollegeLibrary />} />
           <Route path="admissions" element={<Admissions />} />
           <Route path="notices" element={<NoticesPage />} />
           <Route path="activity" element={<Activity />} />
@@ -117,6 +120,7 @@ export default function App() {
           <Route path="fees" element={<Fees />} />
           <Route path="assignments" element={<StudentAssignments />} />
           <Route path="leave" element={<MyLeave />} />
+          <Route path="library" element={<StudentLibrary />} />
           <Route path="timetable" element={<Timetable />} />
           <Route path="notices" element={<NoticesPage />} />
           <Route path="profile" element={<Profile />} />

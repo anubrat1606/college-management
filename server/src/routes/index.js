@@ -17,6 +17,7 @@ import * as assignments from "../controllers/assignmentsController.js";
 import * as engagement from "../controllers/engagementController.js";
 import * as timetable from "../controllers/timetableController.js";
 import * as leave from "../controllers/leaveController.js";
+import * as library from "../controllers/libraryController.js";
 import * as notices from "../controllers/noticesController.js";
 
 const router = Router();
@@ -99,6 +100,16 @@ router.get("/assignments/:id/submissions", requireRole("hod", "faculty"), assign
 router.post("/submissions/:id/grade", requireRole("hod", "faculty"), assignments.grade);
 router.get("/me/assignments", requireRole("student"), assignments.myAssignments);
 router.post("/assignments/:id/submit", requireRole("student"), assignments.submit);
+
+// Library (Feature I) — college manages catalog; students borrow/return
+router.get("/books", requireRole("university", "college", "student"), library.list);
+router.post("/books", requireRole("college"), library.create);
+router.put("/books/:id", requireRole("college"), library.update);
+router.delete("/books/:id", requireRole("college"), library.remove);
+router.post("/books/:id/issue", requireRole("student"), library.issue);
+router.post("/loans/:id/return", requireRole("student"), library.returnBook);
+router.get("/me/loans", requireRole("student"), library.myLoans);
+router.get("/loans", requireRole("university", "college"), library.loans);
 
 // Leave management (Feature H)
 router.post("/leave", requireRole("student", "faculty"), leave.apply);

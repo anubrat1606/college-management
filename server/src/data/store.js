@@ -305,6 +305,84 @@ export const updateCourse = (id, data) => {
 };
 export const deleteCourse = (id) => run("DELETE FROM courses WHERE id=?", id).changes > 0;
 
+// ---- library (Feature I) ----
+export const listBooks = (scope) => {
+  if (scope.role === "university") return all("SELECT * FROM books ORDER BY title");
+  return all("SELECT * FROM books WHERE collegeId = ? ORDER BY title", scope.collegeId);
+};
+
+export const getBook = (id) => get("SELECT * FROM books WHERE id = ?", id);
+
+export const createBook = (data) => {
+  const id = `book_${nanoid(6)}`;
+  const total = Number(data.totalCopies) || 1;
+  run("INSERT INTO books (id, title, author, isbn, category, collegeId, totalCopies, availableCopies) VALUES (?,?,?,?,?,?,?,?)",
+    id, data.title, data.author || null, data.isbn || null, data.category || "General", data.collegeId, total, total);
+  return getBook(id);
+};
+
+export const updateBook = (id, data) => {
+  const b = getBook(id);
+  if (!b) return null;
+  const n = { ...b, ...data };
+  // keep availableCopies consistent when total changes
+  const total = Number(n.totalCopies);
+  const borrowed = b.totalCopies - b.availableCopies;
+  run("UPDATE books SET title=?, author=?, isbn=?, category=?, totalCopies=?, availableCopies=? WHERE id=?",
+    n.title, n.author, n.isbn, n.category, total, Math.max(0, total - borrowed), id);
+  return getBook(id);
+};
+
+export const deleteBook = (id) => run("DELETE FROM books WHERE id = ?", id).changes > 0;
+
+// student borrows a book (if a copy is available and not already holding it)
+export const issueBook = (bookId, student) => {
+  const book = getBook(bookId);
+  if (!book) return { error: "Book not found" };
+  if (book.availableCopies < 1) return { error: "No copies available" };
+  const existing = get("SELECT id FROM book_loans WHERE bookId=? AND studentId=? AND status='issued'", bookId, student.id);
+  if (existing) return { error: "You already have this book" };
+  const loanId = `loan_${nanoid(8)}`;
+  const today = new Date().toISOString().slice(0, 10);
+  const due = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
+  const tx = db.transaction(() => {
+    run("INSERT INTO book_loans (id, bookId, studentId, collegeId, issuedAt, dueAt, status) VALUES (?,?,?,?,?,?, 'issued')",
+      loanId, bookId, student.id, book.collegeId, today, due);
+    run("UPDATE books SET availableCopies = availableCopies - 1 WHERE id = ?", bookId);
+  });
+  tx();
+  return { loan: get("SELECT * FROM book_loans WHERE id = ?", loanId) };
+};
+
+export const returnLoan = (loanId, studentId) => {
+  const loan = get("SELECT * FROM book_loans WHERE id = ?", loanId);
+  if (!loan || loan.studentId !== studentId || loan.status !== "issued") return null;
+  const tx = db.transaction(() => {
+    run("UPDATE book_loans SET status='returned', returnedAt=? WHERE id=?", new Date().toISOString().slice(0, 10), loanId);
+    run("UPDATE books SET availableCopies = availableCopies + 1 WHERE id = ?", loan.bookId);
+  });
+  tx();
+  return get("SELECT * FROM book_loans WHERE id = ?", loanId);
+};
+
+export const getStudentLoans = (studentId) =>
+  all(
+    `SELECT l.*, b.title, b.author FROM book_loans l JOIN books b ON b.id = l.bookId
+     WHERE l.studentId = ? ORDER BY (l.status='issued') DESC, l.issuedAt DESC`,
+    studentId
+  );
+
+export const listLoans = (scope) => {
+  const where = scope.role === "university" ? "" : "WHERE l.collegeId = ?";
+  const params = scope.role === "university" ? [] : [scope.collegeId];
+  return all(
+    `SELECT l.*, b.title, u.name AS studentName, u.rollNo AS studentRoll
+     FROM book_loans l JOIN books b ON b.id = l.bookId JOIN users u ON u.id = l.studentId
+     ${where} ORDER BY (l.status='issued') DESC, l.issuedAt DESC`,
+    ...params
+  );
+};
+
 // ---- leave management (Feature H) ----
 export const createLeaveRequest = (user, { fromDate, toDate, reason }) => {
   const id = `leave_${nanoid(6)}`;
