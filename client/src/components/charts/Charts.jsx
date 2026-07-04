@@ -15,7 +15,7 @@ import {
 
 const AXIS = { fontSize: 12, fill: "rgb(var(--muted-fg))" };
 const GRID = "rgb(var(--border))";
-const PALETTE = ["#2563EB", "#059669", "#8B5CF6", "#F59E0B", "#EC4899", "#0EA5E9", "#14B8A6"];
+const PALETTE = ["#CCFF00", "#2EE394", "#2E5BFF", "#F45CC9", "#F5A524", "#22D3EE", "#B6FF3C"];
 
 function TipBox({ active, payload, label }) {
   if (!active || !payload?.length) return null;
@@ -55,7 +55,7 @@ export function LineCard({ data, dataKey = "percentage", name = "Attendance %" }
         <XAxis dataKey="name" tick={AXIS} tickLine={false} axisLine={{ stroke: GRID }} />
         <YAxis tick={AXIS} tickLine={false} axisLine={false} domain={[0, 100]} />
         <Tooltip content={<TipBox />} />
-        <Line type="monotone" dataKey={dataKey} name={name} stroke="#2563EB" strokeWidth={2.5} dot={{ r: 3, fill: "#2563EB" }} activeDot={{ r: 5 }} isAnimationActive={false} />
+        <Line type="monotone" dataKey={dataKey} name={name} stroke="#CCFF00" strokeWidth={2.5} dot={{ r: 3, fill: "#CCFF00" }} activeDot={{ r: 5 }} isAnimationActive={false} />
       </LineChart>
     </ResponsiveContainer>
   );

@@ -55,7 +55,7 @@ function ChartsFor({ role, charts }) {
       <>
         <Card className="xl:col-span-2">
           <SectionTitle title="Enrolment by College" subtitle="Students & departments per college" />
-          <BarCard data={charts.enrollmentByCollege} keys={["students", "departments"]} colors={["#2563EB", "#059669"]} />
+          <BarCard data={charts.enrollmentByCollege} keys={["students", "departments"]} colors={["#CCFF00", "#2EE394"]} />
         </Card>
         <Card>
           <SectionTitle title="Students by Department" subtitle="Distribution across streams" />
@@ -76,7 +76,7 @@ function ChartsFor({ role, charts }) {
     return (
       <Card className="xl:col-span-3">
         <SectionTitle title="Departments Overview" subtitle="Students & faculty per department" />
-        <BarCard data={charts.studentsByDept} keys={["students", "faculty"]} colors={["#2563EB", "#8B5CF6"]} />
+        <BarCard data={charts.studentsByDept} keys={["students", "faculty"]} colors={["#CCFF00", "#2E5BFF"]} />
       </Card>
     );
   }
@@ -88,7 +88,7 @@ function ChartsFor({ role, charts }) {
           title="Average Attendance by Course"
           subtitle={role === "faculty" ? "Attendance across the courses you teach" : "Class-wise attendance in your department"}
         />
-        <BarCard data={charts.attByCourse} keys={["attendance"]} colors={["#2563EB"]} />
+        <BarCard data={charts.attByCourse} keys={["attendance"]} colors={["#CCFF00"]} />
       </Card>
     );
   }

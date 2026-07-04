@@ -4,8 +4,8 @@ import { X, Inbox, Check, AlertCircle, Search, ChevronUp, ChevronDown, ChevronLe
 // ---------- Button ----------
 export function Button({ variant = "primary", size = "md", className = "", children, ...props }) {
   const variants = {
-    primary: "bg-primary text-white hover:brightness-110 shadow-sm",
-    accent: "bg-accent text-white hover:brightness-110 shadow-sm",
+    primary: "bg-primary text-on-primary font-semibold hover:brightness-110",
+    accent: "bg-accent text-on-primary font-semibold hover:brightness-110",
     outline: "border border-border bg-surface text-foreground hover:bg-muted",
     ghost: "text-muted-fg hover:bg-muted hover:text-foreground",
     destructive: "bg-destructive text-white hover:brightness-110",

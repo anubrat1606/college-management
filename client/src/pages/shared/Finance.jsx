@@ -47,7 +47,7 @@ export default function Finance() {
       {!loading && data.breakdown?.length > 0 && (
         <Card className="mb-6">
           <SectionTitle title={breakdownLabel} subtitle="Collected vs outstanding" />
-          <BarCard data={data.breakdown} keys={["collected", "pending"]} colors={["#059669", "#DC2626"]} />
+          <BarCard data={data.breakdown} keys={["collected", "pending"]} colors={["#2EE394", "#FF5C5C"]} />
         </Card>
       )}
 

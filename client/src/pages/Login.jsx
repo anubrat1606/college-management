@@ -7,11 +7,11 @@ import { useTheme } from "../lib/useTheme.js";
 import api from "../lib/api.js";
 
 const DEMO = [
-  { role: "University", email: "university@campus.edu", tone: "from-blue-500 to-indigo-600" },
-  { role: "College", email: "college@campus.edu", tone: "from-sky-500 to-blue-600" },
-  { role: "HOD", email: "hod@campus.edu", tone: "from-violet-500 to-purple-600" },
-  { role: "Faculty", email: "faculty@campus.edu", tone: "from-amber-500 to-orange-600" },
-  { role: "Student", email: "student@campus.edu", tone: "from-emerald-500 to-teal-600" },
+  { role: "University", email: "university@campus.edu", tone: "#ccff00" },
+  { role: "College", email: "college@campus.edu", tone: "#2ee394" },
+  { role: "HOD", email: "hod@campus.edu", tone: "#2e5bff" },
+  { role: "Faculty", email: "faculty@campus.edu", tone: "#f45cc9" },
+  { role: "Student", email: "student@campus.edu", tone: "#22d3ee" },
 ];
 
 export default function Login() {
@@ -45,30 +45,39 @@ export default function Login() {
 
   return (
     <div className="grid min-h-dvh lg:grid-cols-2">
-      {/* Left — brand / marketing panel */}
-      <div className="relative hidden overflow-hidden bg-gradient-to-br from-primary via-secondary to-indigo-700 p-12 text-white lg:flex lg:flex-col lg:justify-between">
-        <div className="absolute -right-24 -top-24 h-96 w-96 rounded-full bg-white/10 blur-3xl" />
-        <div className="absolute -bottom-32 -left-16 h-96 w-96 rounded-full bg-black/10 blur-3xl" />
+      {/* Left — brand / marketing panel (solid futurist) */}
+      <div
+        className="relative hidden overflow-hidden p-12 lg:flex lg:flex-col lg:justify-between"
+        style={{
+          background: "#0a0a0b", color: "#f4f4f0",
+          backgroundImage:
+            "linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px)",
+          backgroundSize: "56px 56px",
+        }}
+      >
+        <div className="absolute left-0 top-0 h-full w-1" style={{ background: "#ccff00" }} />
         <div className="relative flex items-center gap-3">
-          <span className="grid h-11 w-11 place-items-center rounded-xl bg-white/15 backdrop-blur">
+          <span className="grid h-11 w-11 place-items-center rounded-md" style={{ background: "#ccff00", color: "#0a0a0b" }}>
             <GraduationCap size={24} />
           </span>
-          <span className="text-xl font-bold tracking-tight">CampusOS</span>
+          <span className="text-xl font-bold tracking-tight" style={{ fontFamily: "Clash Display" }}>CampusOS</span>
         </div>
         <div className="relative">
-          <h1 className="text-4xl font-extrabold leading-tight tracking-tight">
-            One platform for the entire academic hierarchy.
+          <p className="mono text-xs uppercase tracking-[0.24em]" style={{ color: "#ccff00" }}>College Operating System // v2.0</p>
+          <h1 className="mt-5 text-4xl font-extrabold leading-[1.05] tracking-tight" style={{ fontFamily: "Clash Display" }}>
+            The operating system for the entire{" "}
+            <span style={{ color: "#ccff00" }}>academic universe.</span>
           </h1>
-          <p className="mt-4 max-w-md text-white/80">
-            Role-based control across University, College, Head of Department and Student — each sees
-            exactly what they should, and nothing more.
+          <p className="mt-5 max-w-md" style={{ color: "#9aa0b4" }}>
+            Role-based control across University, College, HOD, Faculty and Student — each sees exactly
+            what they should, and nothing more.
           </p>
-          <div className="mt-8 flex items-center gap-2 text-sm text-white/70">
-            <ShieldCheck size={18} />
-            Enterprise-grade RBAC, enforced on every request.
+          <div className="mt-8 flex items-center gap-2 text-sm" style={{ color: "#9aa0b4" }}>
+            <ShieldCheck size={18} style={{ color: "#ccff00" }} />
+            Backend-enforced RBAC, on every request.
           </div>
         </div>
-        <div className="relative text-sm text-white/60">© 2026 CampusOS · College Management System</div>
+        <div className="relative mono text-xs" style={{ color: "#5c5e66" }}>© 2026 CAMPUSOS · SYSTEM ONLINE ●</div>
       </div>
 
       {/* Right — form */}
@@ -76,7 +85,7 @@ export default function Login() {
         <div className="w-full max-w-sm animate-fade-up">
           <div className="mb-8 lg:hidden">
             <div className="flex items-center gap-2">
-              <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary text-white">
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary text-on-primary">
                 <GraduationCap size={20} />
               </span>
               <span className="text-lg font-bold">CampusOS</span>
@@ -113,7 +122,7 @@ export default function Login() {
             <button
               type="submit"
               disabled={busy}
-              className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary font-medium text-white transition-[filter,transform] duration-150 hover:brightness-110 active:scale-[0.99] focus-ring disabled:opacity-60 cursor-pointer"
+              className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary font-semibold text-on-primary transition-[filter,transform] duration-150 hover:brightness-110 active:scale-[0.99] focus-ring disabled:opacity-60 cursor-pointer"
             >
               {busy ? <Loader2 size={18} className="animate-spin" /> : <>Sign in <ArrowRight size={18} /></>}
             </button>
@@ -133,7 +142,7 @@ export default function Login() {
                   }}
                   className="group flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2.5 text-left transition-colors hover:bg-muted focus-ring cursor-pointer"
                 >
-                  <span className={`h-2.5 w-2.5 rounded-full bg-gradient-to-br ${d.tone}`} />
+                  <span className="h-2.5 w-2.5 rounded-full" style={{ background: d.tone }} />
                   <span className="text-sm font-medium">{d.role}</span>
                 </button>
               ))}

@@ -6,6 +6,7 @@ export default {
     extend: {
       colors: {
         primary: "rgb(var(--primary) / <alpha-value>)",
+        "on-primary": "rgb(var(--on-primary) / <alpha-value>)",
         secondary: "rgb(var(--secondary) / <alpha-value>)",
         accent: "rgb(var(--accent) / <alpha-value>)",
         background: "rgb(var(--background) / <alpha-value>)",
@@ -17,8 +18,9 @@ export default {
         destructive: "rgb(var(--destructive) / <alpha-value>)",
       },
       fontFamily: {
-        sans: ["Fira Sans", "system-ui", "sans-serif"],
-        mono: ["Fira Code", "ui-monospace", "monospace"],
+        sans: ["Satoshi", "Fira Sans", "system-ui", "sans-serif"],
+        display: ["Clash Display", "Satoshi", "system-ui", "sans-serif"],
+        mono: ["Space Mono", "Fira Code", "ui-monospace", "monospace"],
       },
       boxShadow: {
         card: "0 1px 2px rgb(15 23 42 / 0.04), 0 4px 16px rgb(15 23 42 / 0.06)",

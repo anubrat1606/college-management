@@ -2,32 +2,36 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ---- Design tokens (from ui-ux-pro-max: Data-Dense Dashboard) ---- */
+/* ---- Design tokens · "Solid Futurism" (matches landing) ---- */
 @layer base {
+  /* light = "paper" variant: off-white + black + lime accents */
   :root {
-    --primary: 37 99 235; /* #2563EB */
-    --secondary: 59 130 246; /* #3B82F6 */
-    --accent: 5 150 105; /* #059669 */
-    --background: 248 250 252; /* #F8FAFC */
+    --primary: 10 10 11; /* near-black actions */
+    --on-primary: 204 255 0; /* lime text on black */
+    --secondary: 46 91 255; /* #2E5BFF */
+    --accent: 22 163 74; /* #16A34A success */
+    --background: 244 244 240; /* #F4F4F0 paper */
     --surface: 255 255 255;
-    --foreground: 15 23 42; /* #0F172A */
-    --muted: 241 245 253; /* #F1F5FD */
-    --muted-fg: 100 116 139; /* slate-500 */
-    --border: 228 236 252; /* #E4ECFC */
-    --destructive: 220 38 38; /* #DC2626 */
+    --foreground: 10 10 11; /* #0A0A0B */
+    --muted: 234 234 228;
+    --muted-fg: 92 94 102;
+    --border: 216 216 208;
+    --destructive: 220 38 38;
   }
 
+  /* dark = the star: near-black + electric lime */
   .dark {
-    --primary: 96 165 250; /* lighter blue for dark bg */
-    --secondary: 59 130 246;
-    --accent: 52 211 153;
-    --background: 8 12 24;
-    --surface: 17 24 39;
-    --foreground: 226 232 240;
-    --muted: 30 41 59;
-    --muted-fg: 148 163 184;
-    --border: 39 51 74;
-    --destructive: 248 113 113;
+    --primary: 204 255 0; /* #CCFF00 electric lime */
+    --on-primary: 10 10 11; /* near-black text on lime */
+    --secondary: 46 91 255; /* #2E5BFF */
+    --accent: 46 227 148; /* #2EE394 spring green (success) */
+    --background: 10 10 11; /* #0A0A0B */
+    --surface: 18 19 24; /* #12131A */
+    --foreground: 244 244 240; /* #F4F4F0 */
+    --muted: 26 27 33; /* #1A1B21 */
+    --muted-fg: 131 131 142; /* #83838E */
+    --border: 42 43 51; /* #2A2B33 */
+    --destructive: 255 92 92; /* #FF5C5C */
   }
 
   * {

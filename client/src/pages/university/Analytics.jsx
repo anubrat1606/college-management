@@ -22,7 +22,7 @@ export default function Analytics() {
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <SectionTitle title="Enrolment by College" subtitle="Students vs departments" />
-          <BarCard data={c.enrollmentByCollege} keys={["students", "departments"]} colors={["#2563EB", "#059669"]} />
+          <BarCard data={c.enrollmentByCollege} keys={["students", "departments"]} colors={["#CCFF00", "#2EE394"]} />
         </Card>
         <Card>
           <SectionTitle title="Students by Department" />

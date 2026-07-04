@@ -23,7 +23,7 @@ export default function DashboardShell() {
   const SidebarInner = (
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-2.5 px-5 py-5">
-        <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary text-white shadow-sm">
+        <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary text-on-primary shadow-sm">
           <GraduationCap size={20} />
         </span>
         <div>

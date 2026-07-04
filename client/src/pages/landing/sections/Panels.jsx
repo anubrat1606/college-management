@@ -28,12 +28,19 @@ export function HeroPanel({ onEnter }) {
 
         <div className="hidden justify-center lg:flex" data-reveal>
           <div className="lp-rings">
+            <div className="lp-wave" />
+            <div className="lp-wave d2" />
             <div className="lp-ring" />
             <div className="lp-ring r2" />
-            <div className="lp-ring-rot"><span className="lp-ring-dot" /></div>
+            <div className="lp-radar" />
             <div className="lp-ring r3" />
             <div className="lp-ring r4" />
-            <div className="lp-ring core" />
+            <div className="lp-orbit"><span className="lp-node" /></div>
+            <div className="lp-orbit o2"><span className="lp-node sm" /></div>
+            <div className="lp-orbit o3"><span className="lp-node sm" /></div>
+            <div className="lp-cross"><span className="n" /><span className="e" /><span className="s" /><span className="w" /></div>
+            <div className="lp-core" />
+            <div className="lp-core-label">CORE // 5 ROLES</div>
           </div>
         </div>
       </div>

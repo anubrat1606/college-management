@@ -13,9 +13,9 @@ const STATUSES = [
 ];
 
 const toneClasses = {
-  accent: "bg-accent text-white",
+  accent: "bg-accent text-on-primary",
   destructive: "bg-destructive text-white",
-  primary: "bg-primary text-white",
+  primary: "bg-primary text-on-primary",
   idle: "bg-muted text-muted-fg hover:bg-border",
 };
 
