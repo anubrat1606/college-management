@@ -66,11 +66,20 @@
 
 @layer components {
   .card {
-    @apply rounded-xl border border-border bg-surface shadow-card;
+    @apply rounded-lg border border-border bg-surface;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .card:hover {
+    border-color: rgb(var(--primary) / 0.35);
   }
   .tabular {
     font-variant-numeric: tabular-nums;
     @apply font-mono;
+  }
+  /* mono technical label (HUD eyebrow) */
+  .eyebrow {
+    @apply font-mono text-[0.68rem] uppercase text-muted-fg;
+    letter-spacing: 0.18em;
   }
   .focus-ring {
     @apply outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background;
@@ -84,6 +93,23 @@
     background: linear-gradient(90deg, transparent, rgb(var(--foreground) / 0.06), transparent);
     animation: shimmer 1.4s infinite;
   }
+}
+
+/* faint technical grid backdrop for the app canvas */
+.hud-grid {
+  background-image:
+    linear-gradient(rgb(var(--foreground) / 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(var(--foreground) / 0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+/* lime glow on primary CTAs (dark theme reads as neon) */
+.dark button.bg-primary,
+.dark a.bg-primary {
+  box-shadow: 0 0 0 1px rgb(var(--primary) / 0.15), 0 6px 22px -6px rgb(var(--primary) / 0.35);
+}
+/* data-table header → mono technical */
+thead th {
+  font-family: "Space Mono", "Fira Code", monospace;
 }
 
 @media (prefers-reduced-motion: reduce) {

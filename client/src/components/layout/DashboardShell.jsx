@@ -40,7 +40,7 @@ export default function DashboardShell() {
             end={l.end}
             onClick={() => setOpen(false)}
             className={({ isActive }) =>
-              `group flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors duration-150 focus-ring ${
+              `group relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors duration-150 focus-ring ${
                 isActive
                   ? "bg-primary/10 text-primary"
                   : "text-muted-fg hover:bg-muted hover:text-foreground"
@@ -49,6 +49,9 @@ export default function DashboardShell() {
           >
             {({ isActive }) => (
               <>
+                {isActive && (
+                  <span className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-primary shadow-[0_0_10px_rgb(var(--primary)/0.7)]" />
+                )}
                 <l.icon size={18} className={isActive ? "text-primary" : ""} />
                 {l.label}
               </>
@@ -94,7 +97,7 @@ export default function DashboardShell() {
         </div>
       )}
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="hud-grid flex min-w-0 flex-1 flex-col">
         {/* Topbar */}
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-border bg-surface/80 px-4 backdrop-blur-md sm:px-6">
           <div className="flex items-center gap-3">

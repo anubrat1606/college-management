@@ -31,13 +31,16 @@ export function HeroPanel({ onEnter }) {
             <div className="lp-wave" />
             <div className="lp-wave d2" />
             <div className="lp-ring" />
+            <div className="lp-ticks" />
             <div className="lp-ring r2" />
             <div className="lp-radar" />
+            <div className="lp-gauge" />
             <div className="lp-ring r3" />
             <div className="lp-ring r4" />
-            <div className="lp-orbit"><span className="lp-node" /></div>
+            <div className="lp-orbit"><span className="lp-node trail" /></div>
             <div className="lp-orbit o2"><span className="lp-node sm" /></div>
             <div className="lp-orbit o3"><span className="lp-node sm" /></div>
+            <div className="lp-orbit o4"><span className="lp-node sm" /></div>
             <div className="lp-cross"><span className="n" /><span className="e" /><span className="s" /><span className="w" /></div>
             <div className="lp-core" />
             <div className="lp-core-label">CORE // 5 ROLES</div>
