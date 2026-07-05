@@ -90,8 +90,17 @@ export default function Reactor() {
           {/* rotating gauge arc */}
           <g className="rx-spin9r"><circle cx="200" cy="200" r="116" className="rx-gauge" /></g>
 
+          {/* secondary (blue) accent arc, counter-rotating */}
+          <g className="rx-spin14"><circle cx="200" cy="200" r="150" className="rx-gauge2" /></g>
+
           {/* fine inner data ticks */}
           <g className="rx-spin40r"><circle cx="200" cy="200" r="108" className="rx-fine" /></g>
+
+          {/* static data blips that pulse on the mid ring */}
+          {[24, 132, 258].map((deg, i) => {
+            const a = ((deg - 90) * Math.PI) / 180;
+            return <circle key={deg} cx={200 + 150 * Math.cos(a)} cy={200 + 150 * Math.sin(a)} r="2.4" className="rx-blip" style={{ animationDelay: `${i * 0.7}s` }} />;
+          })}
 
           {/* crosshair */}
           <line x1="200" y1="46" x2="200" y2="354" className="rx-cross" />

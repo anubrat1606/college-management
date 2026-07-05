@@ -126,13 +126,19 @@ export function StatsPanel() {
   return (
     <section className="lp-panel">
       <div className="w-full">
-        <p className="lp-eyebrow" data-reveal>03 — Scale</p>
-        <h2 data-reveal style={{ fontSize: "clamp(1.8rem,4.4vw,3.2rem)", marginTop: 12, marginBottom: 44 }}>Numbers that<br />hold up.</h2>
-        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
-          {STATS.map(([label, to, suffix]) => (
-            <div key={label} className="lp-stat" data-reveal>
+        <div className="flex items-end justify-between" style={{ marginBottom: 40 }}>
+          <div>
+            <p className="lp-eyebrow" data-reveal>03 — Scale</p>
+            <h2 data-reveal style={{ fontSize: "clamp(1.8rem,4.4vw,3.2rem)", marginTop: 12 }}>Numbers that<br />hold up.</h2>
+          </div>
+          <span className="lp-index hidden md:block" data-reveal>03</span>
+        </div>
+        <div className="lp-statgrid">
+          {STATS.map(([label, to, suffix], i) => (
+            <div key={label} className="lp-statcell" data-reveal>
+              <span className="mono" style={{ fontSize: "0.62rem", letterSpacing: "0.22em", color: "var(--dim)" }}>{String(i + 1).padStart(2, "0")}</span>
               <p className="lp-stat-num acid"><Counter to={to} suffix={suffix} /></p>
-              <p className="dim mono" style={{ marginTop: 12, fontSize: "0.8rem", letterSpacing: "0.1em" }}>{label}</p>
+              <p className="dim mono" style={{ fontSize: "0.76rem", letterSpacing: "0.08em" }}>{label}</p>
             </div>
           ))}
         </div>

@@ -99,11 +99,6 @@
   background-size: 72px 72px; opacity: 0.5;
   mask-image: radial-gradient(120% 90% at 50% 50%, #000 55%, transparent 100%);
 }
-.lp-scanline {
-  position: fixed; left: 0; right: 0; top: 0; height: 1px; background: var(--acid); opacity: 0.35; z-index: 1;
-  box-shadow: 0 0 12px var(--acid); pointer-events: none; animation: lp-scan 7s linear infinite;
-}
-@keyframes lp-scan { from { top: 8%; } to { top: 92%; } }
 
 /* ---------- eyebrow / index ---------- */
 .lp-index { font-family: "Clash Display"; font-weight: 600; font-size: clamp(3rem, 8vw, 7rem); color: var(--line-strong); line-height: 1; }
@@ -126,6 +121,9 @@
 .rx-fine { fill: none; stroke: rgba(204,255,0,0.35); stroke-width: 5; stroke-dasharray: 1 9; }
 .rx-dash { fill: none; stroke: var(--acid); stroke-opacity: 0.5; stroke-width: 1.5; stroke-dasharray: 5 11; }
 .rx-gauge { fill: none; stroke: var(--acid); stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 190 800; filter: url(#rGlow); }
+.rx-gauge2 { fill: none; stroke: var(--blue); stroke-opacity: 0.65; stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 70 872; }
+.rx-blip { fill: var(--acid); animation: rx-blip 2.4s ease-in-out infinite; }
+@keyframes rx-blip { 0%,100% { opacity: 0.15; } 50% { opacity: 1; } }
 .rx-sweepline { stroke: var(--acid); stroke-width: 1.6; filter: url(#rGlow); }
 .rx-cross { stroke: rgba(255,255,255,0.09); stroke-width: 1; }
 .rx-tick-major { stroke: rgba(255,255,255,0.45); stroke-width: 1.6; }
@@ -142,6 +140,7 @@
 .rx-spin8 { animation: rx-rot 8s linear infinite; }
 .rx-spin9r { animation: rx-rot 9s linear infinite reverse; }
 .rx-spin12 { animation: rx-rot 12s linear infinite; }
+.rx-spin14 { animation: rx-rot 14s linear infinite reverse; }
 .rx-spin18r { animation: rx-rot 18s linear infinite reverse; }
 .rx-spin24 { animation: rx-rot 24s linear infinite; }
 .rx-spin40r { animation: rx-rot 40s linear infinite reverse; }
@@ -167,8 +166,17 @@
 @media (max-width: 760px) { .lp-caps { grid-template-columns: repeat(2, 1fr); } }
 
 /* ---------- stats ---------- */
-.lp-stat { border-top: 1px solid var(--line); padding-top: 16px; }
-.lp-stat-num { font-family: "Clash Display"; font-weight: 600; font-size: clamp(3rem, 8vw, 6rem); line-height: 0.9; }
+.lp-statgrid { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); }
+.lp-statcell { padding: 26px 24px 0; border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.lp-statcell:first-child { border-left: 0; padding-left: 0; }
+.lp-stat-num { font-family: "Clash Display"; font-weight: 600; font-size: clamp(1.9rem, 3.8vw, 3.2rem); line-height: 0.92; white-space: nowrap; }
+@media (max-width: 900px) {
+  .lp-statgrid { grid-template-columns: repeat(2, 1fr); }
+  .lp-statcell { padding: 24px; }
+  .lp-statcell:nth-child(3) { border-left: 0; padding-left: 0; }
+  .lp-statcell:nth-child(3), .lp-statcell:nth-child(4) { border-top: 1px solid var(--line); }
+}
+@media (max-width: 520px) { .lp-statgrid { grid-template-columns: 1fr; } .lp-statcell { border-left: 0 !important; padding-left: 0 !important; border-top: 1px solid var(--line); } }
 
 /* ---------- solid inverted (acid) panel ---------- */
 .lp-panel-acid { background: var(--acid); color: #000; }

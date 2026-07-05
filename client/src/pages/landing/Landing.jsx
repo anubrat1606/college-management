@@ -92,7 +92,6 @@ export default function Landing() {
   return (
     <div className="landing">
       <div className="lp-grid" />
-      <div className="lp-scanline" />
       <Hud progress={progress} onEnter={enter} />
 
       <div className="lp-viewport" ref={viewport}>
