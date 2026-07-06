@@ -522,6 +522,51 @@ export const updateProfile = (userId, { name }) => {
   return publicUser(findUserById(userId));
 };
 
+// ---- staff & access management (completion) ----
+export const createStaff = ({ role, name, email, collegeId, departmentId, title }) => {
+  if (findUserByEmail(email)) return { error: "That email is already in use" };
+  const uni = getUniversity();
+  const id = `user_${nanoid(6)}`;
+  run(
+    `INSERT INTO users (id, role, name, email, passwordHash, universityId, collegeId, departmentId, title)
+     VALUES (?,?,?,?,?,?,?,?,?)`,
+    id, role, name, String(email).toLowerCase(), bcrypt.hashSync("password", 8),
+    uni?.id || null, collegeId || null, departmentId || null, title || null
+  );
+  return { user: publicUser(findUserById(id)) };
+};
+
+// promote an existing department member to HOD (demotes the previous HOD to faculty)
+export const setDepartmentHod = (deptId, userId) => {
+  const dept = getDepartment(deptId);
+  const newHod = findUserById(userId);
+  if (!dept || !newHod) return null;
+  db.transaction(() => {
+    if (dept.hodId && dept.hodId !== userId) run("UPDATE users SET role='faculty' WHERE id=?", dept.hodId);
+    run("UPDATE users SET role='hod', departmentId=?, collegeId=? WHERE id=?", deptId, dept.collegeId, userId);
+    run("UPDATE departments SET hodId=? WHERE id=?", userId, deptId);
+  })();
+  return getDepartment(deptId);
+};
+
+// create a college principal account and set it as the college admin
+export const createCollegeAdmin = (collegeId, { name, email }) => {
+  const college = getCollege(collegeId);
+  if (!college) return { error: "College not found" };
+  if (findUserByEmail(email)) return { error: "That email is already in use" };
+  const uni = getUniversity();
+  const id = `user_${nanoid(6)}`;
+  db.transaction(() => {
+    run(`INSERT INTO users (id, role, name, email, passwordHash, universityId, collegeId) VALUES (?,?,?,?,?,?,?)`,
+      id, "college", name, String(email).toLowerCase(), bcrypt.hashSync("password", 8), uni?.id || null, collegeId);
+    run("UPDATE colleges SET adminId=? WHERE id=?", id, collegeId);
+  })();
+  return { user: publicUser(findUserById(id)) };
+};
+
+export const getApplicationStatusByEmail = (email) =>
+  get("SELECT name, status, appliedAt, collegeId FROM applications WHERE email = ? COLLATE NOCASE ORDER BY appliedAt DESC LIMIT 1", email);
+
 // ---- admissions (Phase E) ----
 export const createApplication = (data) => {
   const id = `app_${nanoid(6)}`;

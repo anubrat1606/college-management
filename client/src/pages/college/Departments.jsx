@@ -1,18 +1,39 @@
 import { useState } from "react";
-import { Plus, Pencil, Trash2, Layers } from "lucide-react";
+import { Plus, Pencil, Trash2, Layers, UserCog } from "lucide-react";
 import { useFetch } from "../../lib/useFetch.js";
 import api from "../../lib/api.js";
 import PageHeader from "../../components/ui/PageHeader.jsx";
-import { Button, Card, DataTable, Modal, Field, Badge, Skeleton, useToast } from "../../components/ui/index.jsx";
+import { Button, Card, DataTable, Modal, Field, Select, Badge, Skeleton, EmptyState, useToast } from "../../components/ui/index.jsx";
 
 const empty = { name: "", code: "" };
 
 export default function Departments() {
   const { data, loading, refetch } = useFetch("/departments");
+  const { data: faculty } = useFetch("/faculty");
   const { push } = useToast();
   const [modal, setModal] = useState(null);
   const [form, setForm] = useState(empty);
   const [saving, setSaving] = useState(false);
+  const [hodModal, setHodModal] = useState(null); // { dept }
+  const [hodPick, setHodPick] = useState("");
+
+  const deptFaculty = (deptId) => (faculty || []).filter((f) => f.departmentId === deptId);
+
+  const openAssign = (dept) => {
+    const list = deptFaculty(dept.id);
+    setHodPick(list[0]?.id || "");
+    setHodModal({ dept });
+  };
+  const assignHod = async () => {
+    setSaving(true);
+    try {
+      await api.post(`/departments/${hodModal.dept.id}/hod`, { userId: hodPick });
+      push("HOD assigned");
+      setHodModal(null);
+      refetch();
+    } catch (e) { push(e.response?.data?.error || "Failed", "destructive"); }
+    finally { setSaving(false); }
+  };
 
   const save = async () => {
     setSaving(true);
@@ -44,6 +65,7 @@ export default function Departments() {
     { key: "courses", header: "Courses", align: "right", mono: true },
     { key: "actions", header: "", align: "right", render: (r) => (
       <div className="flex justify-end gap-1">
+        <Button size="icon" variant="ghost" onClick={() => openAssign(r)} aria-label="Assign HOD" title="Assign HOD"><UserCog size={16} /></Button>
         <Button size="icon" variant="ghost" onClick={() => { setForm({ name: r.name, code: r.code }); setModal({ mode: "edit", dept: r }); }} aria-label="Edit"><Pencil size={16} /></Button>
         <Button size="icon" variant="ghost" onClick={() => remove(r)} aria-label="Delete" className="hover:text-destructive"><Trash2 size={16} /></Button>
       </div>
@@ -66,6 +88,21 @@ export default function Departments() {
           <Field label="Department name" id="dname" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Computer Science" />
           <Field label="Code" id="dcode" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="e.g. CSE" />
         </div>
+      </Modal>
+
+      <Modal open={!!hodModal} onClose={() => setHodModal(null)} title={`Assign HOD — ${hodModal?.dept.name || ""}`}
+        footer={<><Button variant="outline" onClick={() => setHodModal(null)}>Cancel</Button>
+          <Button onClick={assignHod} disabled={saving || !hodPick}>{saving ? "Assigning…" : "Assign HOD"}</Button></>}>
+        {hodModal && (deptFaculty(hodModal.dept.id).length ? (
+          <div className="space-y-3">
+            <p className="text-sm text-muted-fg">Promote a faculty member of this department to Head. The current HOD (if any) reverts to faculty.</p>
+            <Select label="Faculty member" id="hodPick" value={hodPick} onChange={(e) => setHodPick(e.target.value)}>
+              {deptFaculty(hodModal.dept.id).map((f) => <option key={f.id} value={f.id}>{f.name} · {f.email}</option>)}
+            </Select>
+          </div>
+        ) : (
+          <EmptyState title="No faculty in this department" hint="Add a faculty member first (Faculty page), then assign them as HOD." icon={UserCog} />
+        ))}
       </Modal>
     </div>
   );

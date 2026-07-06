@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, Pencil, Trash2, Building2 } from "lucide-react";
+import { Plus, Pencil, Trash2, Building2, UserCog } from "lucide-react";
 import { useFetch } from "../../lib/useFetch.js";
 import api from "../../lib/api.js";
 import PageHeader from "../../components/ui/PageHeader.jsx";
@@ -13,9 +13,23 @@ export default function Colleges() {
   const [modal, setModal] = useState(null); // {mode, college}
   const [form, setForm] = useState(empty);
   const [saving, setSaving] = useState(false);
+  const [adminModal, setAdminModal] = useState(null); // { college }
+  const [adminForm, setAdminForm] = useState({ name: "", email: "" });
 
   const openCreate = () => { setForm(empty); setModal({ mode: "create" }); };
   const openEdit = (c) => { setForm({ name: c.name, city: c.city, code: c.code }); setModal({ mode: "edit", college: c }); };
+  const openAdmin = (c) => { setAdminForm({ name: "", email: "" }); setAdminModal({ college: c }); };
+
+  const assignAdmin = async () => {
+    setSaving(true);
+    try {
+      await api.post(`/colleges/${adminModal.college.id}/admin`, adminForm);
+      push("Principal assigned — they can sign in with password “password”");
+      setAdminModal(null);
+      refetch();
+    } catch (e) { push(e.response?.data?.error || "Failed", "destructive"); }
+    finally { setSaving(false); }
+  };
 
   const save = async () => {
     setSaving(true);
@@ -60,6 +74,7 @@ export default function Colleges() {
     { key: "adminName", header: "Principal", render: (r) => r.adminName || <span className="text-muted-fg">—</span> },
     { key: "actions", header: "", align: "right", render: (r) => (
       <div className="flex justify-end gap-1">
+        <Button size="icon" variant="ghost" onClick={() => openAdmin(r)} aria-label="Assign principal" title="Assign principal"><UserCog size={16} /></Button>
         <Button size="icon" variant="ghost" onClick={() => openEdit(r)} aria-label="Edit"><Pencil size={16} /></Button>
         <Button size="icon" variant="ghost" onClick={() => remove(r)} aria-label="Delete" className="hover:text-destructive"><Trash2 size={16} /></Button>
       </div>
@@ -94,6 +109,22 @@ export default function Colleges() {
           <Field label="College name" id="name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Kalinga Institute of Technology" />
           <Field label="City" id="city" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} placeholder="e.g. Bhubaneswar" />
           <Field label="Code" id="code" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} hint="Short code — leave blank to auto-generate" placeholder="KIT" />
+        </div>
+      </Modal>
+
+      <Modal
+        open={!!adminModal}
+        onClose={() => setAdminModal(null)}
+        title={`Assign Principal — ${adminModal?.college.name || ""}`}
+        footer={<>
+          <Button variant="outline" onClick={() => setAdminModal(null)}>Cancel</Button>
+          <Button onClick={assignAdmin} disabled={saving || !adminForm.name || !adminForm.email}>{saving ? "Assigning…" : "Create & assign"}</Button>
+        </>}
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-muted-fg">Creates a College Admin (Principal) account and assigns them to this college.</p>
+          <Field label="Full name" id="prName" value={adminForm.name} onChange={(e) => setAdminForm({ ...adminForm, name: e.target.value })} placeholder="Dr. Principal Name" />
+          <Field label="Email" id="prEmail" type="email" value={adminForm.email} onChange={(e) => setAdminForm({ ...adminForm, email: e.target.value })} placeholder="principal@campus.edu" hint="Signs in with this and password “password”." />
         </div>
       </Modal>
     </div>

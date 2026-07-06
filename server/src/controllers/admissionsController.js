@@ -7,7 +7,17 @@ import {
   listColleges,
   getCollege,
   logActivity,
+  getApplicationStatusByEmail,
 } from "../data/store.js";
+
+// GET /api/admissions/status?email= — PUBLIC: an applicant checks their status
+export function status(req, res) {
+  const email = req.query.email;
+  if (!email) return res.status(400).json({ error: "email is required" });
+  const app = getApplicationStatusByEmail(email);
+  if (!app) return res.json({ found: false });
+  res.json({ found: true, name: app.name, status: app.status, appliedAt: app.appliedAt, college: getCollege(app.collegeId)?.name });
+}
 
 // GET /api/admissions/colleges — public: colleges to apply to
 export function publicColleges(_req, res) {

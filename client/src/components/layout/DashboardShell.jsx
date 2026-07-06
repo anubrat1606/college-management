@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { NavLink, useNavigate, Outlet } from "react-router-dom";
 import { GraduationCap, Sun, Moon, LogOut, Menu, X } from "lucide-react";
-import { useAuth } from "../../context/AuthContext.jsx";
+import { useAuth, HOME_BY_ROLE } from "../../context/AuthContext.jsx";
 import { useTheme } from "../../lib/useTheme.js";
 import { NAV } from "../../config/nav.js";
 import { initials, roleLabel } from "../../lib/format.js";
@@ -22,15 +22,21 @@ export default function DashboardShell() {
 
   const SidebarInner = (
     <div className="flex h-full flex-col">
-      <div className="flex items-center gap-2.5 px-5 py-5">
-        <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary text-on-primary shadow-sm">
+      <NavLink
+        to={HOME_BY_ROLE[user.role] || "/"}
+        end
+        onClick={() => setOpen(false)}
+        className="group flex items-center gap-2.5 px-5 py-5 focus-ring"
+        aria-label="Home — go to dashboard"
+      >
+        <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary text-on-primary shadow-sm transition-transform duration-200 group-hover:scale-105">
           <GraduationCap size={20} />
         </span>
         <div>
           <p className="font-bold leading-tight tracking-tight">CampusOS</p>
-          <p className="text-[11px] uppercase tracking-wider text-muted-fg">Management</p>
+          <p className="mono text-[10px] uppercase tracking-[0.18em] text-muted-fg">Home · Dashboard</p>
         </div>
-      </div>
+      </NavLink>
 
       <nav className="flex-1 space-y-1 px-3 py-2">
         {links.map((l) => (

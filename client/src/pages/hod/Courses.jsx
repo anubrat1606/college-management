@@ -3,12 +3,13 @@ import { Plus, Pencil, Trash2, BookOpen } from "lucide-react";
 import { useFetch } from "../../lib/useFetch.js";
 import api from "../../lib/api.js";
 import PageHeader from "../../components/ui/PageHeader.jsx";
-import { Button, Card, DataTable, Modal, Field, Badge, Skeleton, useToast } from "../../components/ui/index.jsx";
+import { Button, Card, DataTable, Modal, Field, Select, Badge, Skeleton, useToast } from "../../components/ui/index.jsx";
 
-const empty = { title: "", code: "", credits: 3, semester: 1, schedule: "" };
+const empty = { title: "", code: "", credits: 3, semester: 1, schedule: "", facultyId: "" };
 
 export default function Courses() {
   const { data, loading, refetch } = useFetch("/courses");
+  const { data: faculty } = useFetch("/faculty");
   const { push } = useToast();
   const [modal, setModal] = useState(null);
   const [form, setForm] = useState(empty);
@@ -43,7 +44,7 @@ export default function Courses() {
     { key: "facultyName", header: "Faculty", render: (r) => r.facultyName || <span className="text-muted-fg">—</span> },
     { key: "actions", header: "", align: "right", render: (r) => (
       <div className="flex justify-end gap-1">
-        <Button size="icon" variant="ghost" onClick={() => { setForm({ title: r.title, code: r.code, credits: r.credits, semester: r.semester, schedule: r.schedule }); setModal({ mode: "edit", course: r }); }} aria-label="Edit"><Pencil size={16} /></Button>
+        <Button size="icon" variant="ghost" onClick={() => { setForm({ title: r.title, code: r.code, credits: r.credits, semester: r.semester, schedule: r.schedule, facultyId: r.facultyId || "" }); setModal({ mode: "edit", course: r }); }} aria-label="Edit"><Pencil size={16} /></Button>
         <Button size="icon" variant="ghost" onClick={() => remove(r)} aria-label="Delete" className="hover:text-destructive"><Trash2 size={16} /></Button>
       </div>
     )},
@@ -69,6 +70,10 @@ export default function Courses() {
             <Field label="Semester" id="csem" type="number" min="1" max="8" value={form.semester} onChange={(e) => setForm({ ...form, semester: e.target.value })} />
           </div>
           <Field label="Schedule" id="csched" value={form.schedule} onChange={(e) => setForm({ ...form, schedule: e.target.value })} placeholder="e.g. Mon 10:00" />
+          <Select label="Assigned faculty" id="cfac" value={form.facultyId} onChange={(e) => setForm({ ...form, facultyId: e.target.value })}>
+            <option value="">— Unassigned —</option>
+            {(faculty || []).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+          </Select>
         </div>
       </Modal>
     </div>

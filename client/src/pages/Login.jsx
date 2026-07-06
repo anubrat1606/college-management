@@ -1,8 +1,8 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import { GraduationCap, ShieldCheck, Loader2, ArrowRight, UserPlus, CheckCircle2 } from "lucide-react";
+import { useNavigate, Link } from "react-router-dom";
+import { GraduationCap, ShieldCheck, Loader2, ArrowRight, UserPlus, CheckCircle2, ArrowLeft, Search } from "lucide-react";
 import { useAuth, HOME_BY_ROLE } from "../context/AuthContext.jsx";
-import { Field, Select, Button, Modal, useToast } from "../components/ui/index.jsx";
+import { Field, Select, Button, Modal, Badge, useToast } from "../components/ui/index.jsx";
 import { useTheme } from "../lib/useTheme.js";
 import api from "../lib/api.js";
 
@@ -23,6 +23,7 @@ export default function Login() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [applyOpen, setApplyOpen] = useState(false);
+  const [trackOpen, setTrackOpen] = useState(false);
 
   // redirect already-authenticated users to their home (in an effect, not during render)
   useEffect(() => {
@@ -83,13 +84,16 @@ export default function Login() {
       {/* Right — form */}
       <div className="flex items-center justify-center bg-background p-6 sm:p-10">
         <div className="w-full max-w-sm animate-fade-up">
-          <div className="mb-8 lg:hidden">
-            <div className="flex items-center gap-2">
+          <div className="mb-6 flex items-center justify-between">
+            <Link to="/" className="flex items-center gap-2 no-underline focus-ring rounded-lg" aria-label="Back to home">
               <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary text-on-primary">
                 <GraduationCap size={20} />
               </span>
-              <span className="text-lg font-bold">CampusOS</span>
-            </div>
+              <span className="text-lg font-bold lg:hidden">CampusOS</span>
+            </Link>
+            <Link to="/" className="mono flex items-center gap-1.5 text-xs uppercase tracking-wider text-muted-fg transition-colors hover:text-foreground focus-ring rounded">
+              <ArrowLeft size={14} /> Home
+            </Link>
           </div>
 
           <h2 className="text-2xl font-bold tracking-tight">Welcome back</h2>
@@ -154,11 +158,18 @@ export default function Login() {
             >
               <UserPlus size={16} /> New student? Apply for admission
             </button>
+            <button
+              onClick={() => setTrackOpen(true)}
+              className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-muted-fg transition-colors hover:text-foreground focus-ring cursor-pointer"
+            >
+              <Search size={14} /> Track your application status
+            </button>
           </div>
         </div>
       </div>
 
       <ApplyModal open={applyOpen} onClose={() => setApplyOpen(false)} />
+      <TrackModal open={trackOpen} onClose={() => setTrackOpen(false)} />
     </div>
   );
 }
@@ -226,6 +237,71 @@ function ApplyModal({ open, onClose }) {
           </Select>
         </div>
       )}
+    </Modal>
+  );
+}
+
+const STATUS_TONE = { pending: "primary", approved: "accent", rejected: "destructive" };
+
+function TrackModal({ open, onClose }) {
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState(null);
+
+  useEffect(() => { if (open) { setEmail(""); setResult(null); } }, [open]);
+
+  const check = async () => {
+    setBusy(true);
+    setResult(null);
+    try {
+      const { data } = await api.get("/admissions/status", { params: { email } });
+      setResult(data.found ? data : { notFound: true });
+    } catch {
+      setResult({ notFound: true });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Track Application"
+      footer={<>
+        <Button variant="outline" onClick={onClose}>Close</Button>
+        <Button onClick={check} disabled={busy || !email}>{busy ? "Checking…" : "Check status"}</Button>
+      </>}
+    >
+      <div className="space-y-4">
+        <Field label="Application email" id="trackEmail" type="email" value={email}
+          onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com"
+          hint="Enter the email you applied with." />
+
+        {result?.notFound && (
+          <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-fg">
+            No application found for that email. Double-check it, or apply for admission.
+          </p>
+        )}
+        {result && !result.notFound && (
+          <div className="rounded-lg border border-border p-4">
+            <div className="flex items-center justify-between">
+              <p className="font-medium">{result.name}</p>
+              <Badge tone={STATUS_TONE[result.status]}>{result.status}</Badge>
+            </div>
+            <p className="mt-1 text-xs text-muted-fg">{result.college} · applied {result.appliedAt}</p>
+            {result.status === "approved" && (
+              <p className="mt-3 text-sm text-accent">Approved! Sign in with this email and password “password”.</p>
+            )}
+            {result.status === "pending" && (
+              <p className="mt-3 text-sm text-muted-fg">Your application is under review. You’ll be able to sign in once approved.</p>
+            )}
+            {result.status === "rejected" && (
+              <p className="mt-3 text-sm text-destructive">This application was not accepted. You may re-apply.</p>
+            )}
+          </div>
+        )}
+      </div>
     </Modal>
   );
 }

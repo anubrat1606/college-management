@@ -18,6 +18,7 @@ import * as engagement from "../controllers/engagementController.js";
 import * as timetable from "../controllers/timetableController.js";
 import * as leave from "../controllers/leaveController.js";
 import * as library from "../controllers/libraryController.js";
+import * as staff from "../controllers/staffController.js";
 import * as notices from "../controllers/noticesController.js";
 
 const router = Router();
@@ -26,6 +27,7 @@ const router = Router();
 router.post("/auth/login", auth.login);
 router.get("/admissions/colleges", admissions.publicColleges);
 router.post("/admissions/apply", admissions.apply);
+router.get("/admissions/status", admissions.status);
 
 // ---- everything below requires a valid token ----
 router.use(authenticate);
@@ -49,6 +51,11 @@ router.delete("/departments/:id", requireRole("university", "college"), departme
 router.get("/users", requireRole("university", "college", "hod"), users.list);
 router.get("/students", requireRole("university", "college", "hod", "faculty"), users.students);
 router.get("/faculty", requireRole("university", "college", "hod"), users.faculty);
+
+// Staff & access management (completion)
+router.post("/staff/faculty", requireRole("college", "hod"), staff.addFaculty);
+router.post("/departments/:id/hod", requireRole("university", "college"), staff.assignHod);
+router.post("/colleges/:id/admin", requireRole("university"), staff.assignPrincipal);
 
 // Courses — HOD manages own dept; others read scoped
 router.get("/courses", courses.list);

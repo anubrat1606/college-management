@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { User, Lock, Sun, Moon, Loader2 } from "lucide-react";
+import { User, Lock, Sun, Moon, Loader2, Save } from "lucide-react";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { useTheme } from "../../lib/useTheme.js";
 import api from "../../lib/api.js";
@@ -8,11 +8,27 @@ import { Card, SectionTitle, Field, Button, Badge, useToast } from "../../compon
 import { initials, roleLabel } from "../../lib/format.js";
 
 export default function Profile() {
-  const { user } = useAuth();
+  const { user, updateUser } = useAuth();
   const { theme, toggle } = useTheme();
   const { push } = useToast();
   const [pw, setPw] = useState({ currentPassword: "", newPassword: "", confirm: "" });
   const [busy, setBusy] = useState(false);
+  const [name, setName] = useState(user.name);
+  const [savingName, setSavingName] = useState(false);
+
+  const saveName = async (e) => {
+    e.preventDefault();
+    setSavingName(true);
+    try {
+      const { data } = await api.patch("/me", { name });
+      updateUser({ name: data.user.name });
+      push("Profile updated");
+    } catch (e2) {
+      push(e2.response?.data?.error || "Failed", "destructive");
+    } finally {
+      setSavingName(false);
+    }
+  };
 
   const changePassword = async (e) => {
     e.preventDefault();
@@ -52,6 +68,18 @@ export default function Profile() {
         </Card>
 
         <div className="space-y-6 lg:col-span-2">
+          {/* account */}
+          <Card>
+            <SectionTitle title="Account" subtitle="Your display name and email." />
+            <form onSubmit={saveName} className="space-y-4">
+              <Field label="Full name" id="pname" value={name} onChange={(e) => setName(e.target.value)} />
+              <Field label="Email" id="pemail" value={user.email} disabled readOnly hint="Email is your login and can't be changed here." />
+              <Button type="submit" disabled={savingName || !name.trim() || name === user.name}>
+                {savingName ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Save changes
+              </Button>
+            </form>
+          </Card>
+
           {/* appearance */}
           <Card>
             <SectionTitle title="Appearance" subtitle="Switch between light and dark mode." />
