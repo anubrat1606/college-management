@@ -1,8 +1,9 @@
-import { useState } from "react";
-import { User, Lock, Sun, Moon, Loader2, Save } from "lucide-react";
+import { useRef, useState } from "react";
+import { User, Lock, Sun, Moon, Loader2, Save, Camera } from "lucide-react";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { useTheme } from "../../lib/useTheme.js";
 import api from "../../lib/api.js";
+import { avatarUrl } from "../../lib/uploads.js";
 import PageHeader from "../../components/ui/PageHeader.jsx";
 import { Card, SectionTitle, Field, Button, Badge, useToast } from "../../components/ui/index.jsx";
 import { initials, roleLabel } from "../../lib/format.js";
@@ -15,6 +16,27 @@ export default function Profile() {
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState(user.name);
   const [savingName, setSavingName] = useState(false);
+  const avatarRef = useRef(null);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+
+  const onAvatar = async (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    if (!f.type.startsWith("image/")) return push("Please choose an image", "destructive");
+    setAvatarBusy(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", f);
+      const { data } = await api.post("/me/avatar", fd);
+      updateUser({ avatarFileId: data.avatarFileId });
+      push("Photo updated");
+    } catch (e2) {
+      push(e2.response?.data?.error || "Failed", "destructive");
+    } finally {
+      setAvatarBusy(false);
+      e.target.value = "";
+    }
+  };
 
   const saveName = async (e) => {
     e.preventDefault();
@@ -53,9 +75,17 @@ export default function Profile() {
         {/* identity */}
         <Card className="lg:col-span-1">
           <div className="flex flex-col items-center text-center">
-            <span className="grid h-20 w-20 place-items-center rounded-full bg-secondary/15 text-secondary text-2xl font-bold">
-              {initials(user.name)}
-            </span>
+            <button type="button" onClick={() => avatarRef.current?.click()}
+              className="group relative grid h-20 w-20 place-items-center overflow-hidden rounded-full bg-secondary/15 text-secondary text-2xl font-bold focus-ring cursor-pointer"
+              title="Change photo" aria-label="Change profile photo">
+              {user.avatarFileId ? (
+                <img src={avatarUrl(user.avatarFileId)} alt="" className="h-full w-full object-cover" />
+              ) : initials(user.name)}
+              <span className="absolute inset-0 hidden place-items-center bg-black/50 text-white group-hover:grid">
+                {avatarBusy ? <Loader2 size={18} className="animate-spin" /> : <Camera size={18} />}
+              </span>
+            </button>
+            <input ref={avatarRef} type="file" accept="image/*" className="hidden" onChange={onAvatar} />
             <h2 className="mt-3 text-lg font-semibold">{user.name}</h2>
             <p className="text-sm text-muted-fg">{user.email}</p>
             <div className="mt-3"><Badge tone="primary">{roleLabel[user.role]}</Badge></div>

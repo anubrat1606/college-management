@@ -19,6 +19,7 @@ import * as timetable from "../controllers/timetableController.js";
 import * as leave from "../controllers/leaveController.js";
 import * as library from "../controllers/libraryController.js";
 import * as staff from "../controllers/staffController.js";
+import * as uploads from "../controllers/uploadsController.js";
 import * as notices from "../controllers/noticesController.js";
 
 const router = Router();
@@ -28,6 +29,7 @@ router.post("/auth/login", auth.login);
 router.get("/admissions/colleges", admissions.publicColleges);
 router.post("/admissions/apply", admissions.apply);
 router.get("/admissions/status", admissions.status);
+router.get("/public/avatar/:id", uploads.serveAvatar);
 
 // ---- everything below requires a valid token ----
 router.use(authenticate);
@@ -128,6 +130,11 @@ router.post("/leave/:id/decide", requireRole("hod", "college"), leave.decide);
 router.get("/timetable", requireRole("university", "college", "hod", "faculty", "student"), timetable.list);
 router.post("/timetable/slots", requireRole("hod"), timetable.createSlot);
 router.delete("/timetable/slots/:id", requireRole("hod"), timetable.removeSlot);
+
+// File uploads (local disk; swap to S3 later)
+router.post("/uploads", uploads.upload, uploads.uploadErrors, uploads.uploadFile);
+router.get("/files/:id", uploads.serveFile);
+router.post("/me/avatar", uploads.upload, uploads.uploadErrors, uploads.setAvatar);
 
 // Notices — everyone (scoped); authoring for university/college/hod
 router.get("/notices", notices.list);

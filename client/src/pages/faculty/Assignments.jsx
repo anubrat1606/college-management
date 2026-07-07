@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
-import { ClipboardList, Plus, FileText } from "lucide-react";
+import { ClipboardList, Plus, FileText, Download } from "lucide-react";
 import { useFetch } from "../../lib/useFetch.js";
 import api from "../../lib/api.js";
+import { downloadFile } from "../../lib/uploads.js";
 import PageHeader from "../../components/ui/PageHeader.jsx";
 import { Card, Select, Field, Button, Modal, Skeleton, EmptyState, Badge, useToast } from "../../components/ui/index.jsx";
 import { initials } from "../../lib/format.js";
@@ -137,7 +138,13 @@ function SubmissionsModal({ assignment, onClose }) {
                 </div>
                 {s.grade != null && <Badge tone="accent">{s.grade}/{assignment.maxPoints}</Badge>}
               </div>
-              <p className="mt-2 rounded bg-muted px-2 py-1.5 text-xs text-muted-fg">{s.text}</p>
+              {s.text && <p className="mt-2 rounded bg-muted px-2 py-1.5 text-xs text-muted-fg">{s.text}</p>}
+              {s.fileName && (
+                <button onClick={() => downloadFile(s.fileId, s.fileName)}
+                  className="mt-2 flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs text-primary hover:bg-muted focus-ring cursor-pointer">
+                  <Download size={13} /> <span className="max-w-[12rem] truncate">{s.fileName}</span>
+                </button>
+              )}
               <div className="mt-2 flex items-center gap-2">
                 <input type="number" min="0" max={assignment.maxPoints} value={grades[s.id] ?? ""}
                   onChange={(e) => setGrades((g) => ({ ...g, [s.id]: e.target.value }))}

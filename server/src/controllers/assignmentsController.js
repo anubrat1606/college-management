@@ -63,7 +63,9 @@ export function myAssignments(req, res) {
 export function submit(req, res) {
   const asg = getAssignment(req.params.id);
   if (!asg) return res.status(404).json({ error: "Assignment not found" });
-  if (!req.body?.text) return res.status(400).json({ error: "Submission text is required" });
-  const sub = submitAssignment(asg.id, req.user.id, req.body.text);
+  const text = req.body?.text || "";
+  const fileId = req.body?.fileId || null;
+  if (!text.trim() && !fileId) return res.status(400).json({ error: "Add some text or attach a file" });
+  const sub = submitAssignment(asg.id, req.user.id, text, fileId);
   res.status(201).json(sub);
 }

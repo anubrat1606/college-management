@@ -236,6 +236,18 @@ CREATE TABLE IF NOT EXISTS book_loans (
   status TEXT NOT NULL DEFAULT 'issued'  -- issued | returned
 );
 
+-- Uploaded files (local disk store; swap to S3 later)
+CREATE TABLE IF NOT EXISTS files (
+  id TEXT PRIMARY KEY,
+  ownerId TEXT,
+  kind TEXT,            -- submission | avatar | document
+  originalName TEXT,
+  storedName TEXT,      -- filename on disk under server/uploads
+  mime TEXT,
+  size INTEGER,
+  uploadedAt TEXT
+);
+
 -- Notifications & activity (Phase F)
 CREATE TABLE IF NOT EXISTS notifications (
   id TEXT PRIMARY KEY,

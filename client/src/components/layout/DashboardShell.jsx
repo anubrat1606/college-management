@@ -5,6 +5,7 @@ import { useAuth, HOME_BY_ROLE } from "../../context/AuthContext.jsx";
 import { useTheme } from "../../lib/useTheme.js";
 import { NAV } from "../../config/nav.js";
 import { initials, roleLabel } from "../../lib/format.js";
+import { avatarUrl } from "../../lib/uploads.js";
 import { Badge } from "../ui/index.jsx";
 import NotificationBell from "./NotificationBell.jsx";
 
@@ -74,8 +75,8 @@ export default function DashboardShell() {
             `flex items-center gap-3 rounded-lg px-2 py-2 transition-colors ${isActive ? "bg-muted" : "hover:bg-muted"}`
           }
         >
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-secondary/15 text-secondary text-sm font-semibold">
-            {initials(user.name)}
+          <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full bg-secondary/15 text-secondary text-sm font-semibold">
+            {user.avatarFileId ? <img src={avatarUrl(user.avatarFileId)} alt="" className="h-full w-full object-cover" /> : initials(user.name)}
           </span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium">{user.name}</p>

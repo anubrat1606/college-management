@@ -17,6 +17,11 @@ db.pragma("foreign_keys = ON");
 const schema = readFileSync(join(__dirname, "schema.sql"), "utf8");
 db.exec(schema);
 
+// lightweight migrations for columns added to existing tables
+const safeAlter = (sql) => { try { db.exec(sql); } catch { /* column already exists */ } };
+safeAlter("ALTER TABLE users ADD COLUMN avatarFileId TEXT");
+safeAlter("ALTER TABLE submissions ADD COLUMN fileId TEXT");
+
 // convenience helpers
 export const all = (sql, ...params) => db.prepare(sql).all(...params);
 export const get = (sql, ...params) => db.prepare(sql).get(...params);

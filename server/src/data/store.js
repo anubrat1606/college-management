@@ -636,8 +636,9 @@ export const createAssignment = (data) => {
 
 export const listAssignmentSubmissions = (assignmentId) =>
   all(
-    `SELECT s.*, u.name AS studentName, u.rollNo AS studentRoll
+    `SELECT s.*, u.name AS studentName, u.rollNo AS studentRoll, f.originalName AS fileName
      FROM submissions s JOIN users u ON u.id = s.studentId
+     LEFT JOIN files f ON f.id = s.fileId
      WHERE s.assignmentId = ? ORDER BY u.rollNo`,
     assignmentId
   );
@@ -653,25 +654,41 @@ export const gradeSubmission = (id, { grade, feedback }) => {
 export const getStudentAssignments = (studentId) =>
   all(
     `SELECT a.*, c.title AS courseTitle, c.code AS courseCode,
-            sub.id AS submissionId, sub.text AS submissionText, sub.submittedAt, sub.grade, sub.feedback
+            sub.id AS submissionId, sub.text AS submissionText, sub.submittedAt, sub.grade, sub.feedback,
+            sub.fileId AS submissionFileId, f.originalName AS submissionFileName
      FROM assignments a
      JOIN enrollments e ON e.courseId = a.courseId AND e.studentId = ?
      JOIN courses c ON c.id = a.courseId
      LEFT JOIN submissions sub ON sub.assignmentId = a.id AND sub.studentId = ?
+     LEFT JOIN files f ON f.id = sub.fileId
      ORDER BY a.dueDate`,
     studentId, studentId
   );
 
-export const submitAssignment = (assignmentId, studentId, text) => {
+export const submitAssignment = (assignmentId, studentId, text, fileId = null) => {
+  const now = new Date().toISOString().slice(0, 10);
   const existing = get("SELECT * FROM submissions WHERE assignmentId=? AND studentId=?", assignmentId, studentId);
   if (existing) {
-    run("UPDATE submissions SET text=?, submittedAt=? WHERE id=?", text, new Date().toISOString().slice(0, 10), existing.id);
+    run("UPDATE submissions SET text=?, submittedAt=?, fileId=COALESCE(?, fileId) WHERE id=?", text, now, fileId, existing.id);
     return get("SELECT * FROM submissions WHERE id=?", existing.id);
   }
   const id = `sub_${nanoid(8)}`;
-  run("INSERT INTO submissions (id, assignmentId, studentId, text, submittedAt) VALUES (?,?,?,?,?)",
-    id, assignmentId, studentId, text, new Date().toISOString().slice(0, 10));
+  run("INSERT INTO submissions (id, assignmentId, studentId, text, submittedAt, fileId) VALUES (?,?,?,?,?,?)",
+    id, assignmentId, studentId, text, now, fileId);
   return get("SELECT * FROM submissions WHERE id=?", id);
+};
+
+// ---- files (uploads) ----
+export const createFileRecord = ({ ownerId, kind, originalName, storedName, mime, size }) => {
+  const id = `file_${nanoid(8)}`;
+  run("INSERT INTO files (id, ownerId, kind, originalName, storedName, mime, size, uploadedAt) VALUES (?,?,?,?,?,?,?,?)",
+    id, ownerId, kind, originalName, storedName, mime, size, new Date().toISOString());
+  return get("SELECT * FROM files WHERE id = ?", id);
+};
+export const getFile = (id) => get("SELECT * FROM files WHERE id = ?", id);
+export const setUserAvatar = (userId, fileId) => {
+  run("UPDATE users SET avatarFileId = ? WHERE id = ?", fileId, userId);
+  return publicUser(findUserById(userId));
 };
 
 export const updateResult = (id, data) => {
