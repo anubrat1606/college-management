@@ -1,0 +1,15 @@
+# Litestream — continuously replicates the SQLite DB to object storage so it
+# survives redeploys on ephemeral hosts. Values come from env vars (S3-compatible:
+# Cloudflare R2, Backblaze B2, AWS S3, etc.). If LITESTREAM_BUCKET is unset the
+# entrypoint runs the app without replication (ephemeral).
+dbs:
+  - path: ${DB_PATH}
+    replicas:
+      - type: s3
+        bucket: ${LITESTREAM_BUCKET}
+        path: campusos
+        endpoint: ${LITESTREAM_ENDPOINT}
+        region: ${LITESTREAM_REGION}
+        access-key-id: ${LITESTREAM_ACCESS_KEY_ID}
+        secret-access-key: ${LITESTREAM_SECRET_ACCESS_KEY}
+        force-path-style: true

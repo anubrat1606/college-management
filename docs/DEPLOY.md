@@ -19,10 +19,8 @@ Uses `render.yaml` (Docker) at the repo root.
 4. Wait for the build → you get a public URL like `https://campusos.onrender.com`.
    Health check: `GET /api/health`.
 
-Free tier note: the disk is **ephemeral**, so the seeded demo data **resets on each deploy**
-(the app reseeds automatically on boot). For persistent data, switch to a paid plan and
-uncomment the `disk:` block in `render.yaml` (mounts `/app/server/data`), and add a disk for
-`/app/server/uploads` too.
+Free tier note: the disk is **ephemeral** — but the DB persists across redeploys if you turn on
+Litestream (see **Persistence** below). Without it, the seeded demo data reseeds on each deploy.
 
 ## Option B — Railway (no Docker needed)
 Railway's Nixpacks uses the root `build` / `start` scripts.
@@ -53,17 +51,47 @@ JWT_SECRET=dev-secret PORT=4000 node server/src/index.js        # serves app + A
 # open http://localhost:4000
 ```
 
+## Persistence — keep data across redeploys (free)
+
+Free hosts have ephemeral disks, so by default the SQLite DB is recreated (and reseeded) on every
+deploy. **Litestream** fixes this without any app changes: it continuously replicates the SQLite
+file to an S3-compatible bucket and restores it on boot. The Docker image already bundles Litestream
+and an entrypoint that does restore-then-replicate — you only provide a bucket + keys.
+
+1. **Create a free bucket** (any S3-compatible store works):
+   - **Cloudflare R2** — 10 GB free. Endpoint: `https://<accountid>.r2.cloudflarestorage.com`, region `auto`.
+   - or **Backblaze B2** — 10 GB free. Endpoint: `https://s3.<region>.backblazeb2.com`.
+   - or **AWS S3**.
+   Create an API token / access key pair scoped to the bucket.
+2. **Set these env vars** on the host (Render dashboard → Environment; already stubbed in `render.yaml`):
+
+   | Var | Example |
+   |-----|---------|
+   | `LITESTREAM_BUCKET` | `campusos-db` |
+   | `LITESTREAM_ENDPOINT` | `https://<accountid>.r2.cloudflarestorage.com` |
+   | `LITESTREAM_REGION` | `auto` (R2) / your region (B2/S3) |
+   | `LITESTREAM_ACCESS_KEY_ID` | *(from step 1)* |
+   | `LITESTREAM_SECRET_ACCESS_KEY` | *(from step 1)* |
+
+3. Redeploy. On first boot it seeds + starts replicating; on every deploy after, it **restores your
+   real data** from the bucket first. Leaving `LITESTREAM_BUCKET` blank runs ephemeral (demo mode).
+
+> Verify it: log in, add a college, trigger a redeploy — the college is still there.
+> Note: this replicates the **database**. Uploaded files (`server/uploads`) are separate — move them
+> to S3/R2 for full durability (Roadmap Phase 1). For a shared, multi-instance DB instead of
+> single-node SQLite, migrate to Postgres (Roadmap Phase 0).
+
 ## Environment
 | Var | Purpose | Default |
 |-----|---------|---------|
 | `PORT` | Port to bind (hosts inject their own) | `4000` |
 | `JWT_SECRET` | **Set this in production** — signs auth tokens | dev fallback |
 | `DB_PATH` | SQLite file location | `server/data/campus.db` |
+| `LITESTREAM_*` | Enable durable replication (see Persistence) | off |
 
 ## Caveats
 - **`better-sqlite3`** is a native module — the Dockerfile installs `python3/make/g++` so it
   compiles on the host (Render/Fly). Railway Nixpacks handles it too.
-- **SQLite** is single-instance. It's perfect for a demo/single node; for multi-instance scale,
-  migrate to Postgres (see `ROADMAP.md`, Phase 0).
-- Uploaded files live on `server/uploads` (local disk) — mount a persistent volume there in prod,
-  or move to S3/R2 (Phase 1).
+- **Litestream requires WAL mode** — the app already runs SQLite in WAL, so it works out of the box.
+- **SQLite** is single-instance (one web instance). Perfect for a demo/single node; for horizontal
+  scale migrate to Postgres (see `ROADMAP.md`, Phase 0).
