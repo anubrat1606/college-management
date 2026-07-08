@@ -8,6 +8,16 @@ A full-stack **College Management System (ERP)** with **role-based access contro
 > Access is enforced on the **backend** (JWT carries role + scope; every route is guarded and scope-filtered)
 > **and** the **frontend** (route guards + role-aware navigation). It is real RBAC — not just hidden buttons.
 
+## Deploy (free)
+
+The whole app runs as **one service** — Express serves the built React client and the API from the
+same origin. Deploy it free on **Render** in one click:
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/anubrat1606/college-management)
+
+Sign in with GitHub → it reads `render.yaml`, builds the Docker image, and gives you a public URL.
+Full guide (Render / Railway / Fly, env vars, persistence): [docs/DEPLOY.md](docs/DEPLOY.md).
+
 ---
 
 ## RBAC hierarchy
