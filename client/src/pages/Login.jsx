@@ -1,6 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { GraduationCap, ShieldCheck, Loader2, ArrowRight, UserPlus, CheckCircle2, ArrowLeft, Search } from "lucide-react";
+import { GraduationCap, ShieldCheck, Loader2, ArrowRight, UserPlus, CheckCircle2, ArrowLeft, Search, Paperclip, X } from "lucide-react";
 import { useAuth, HOME_BY_ROLE } from "../context/AuthContext.jsx";
 import { Field, Select, Button, Modal, Badge, useToast } from "../components/ui/index.jsx";
 import { useTheme } from "../lib/useTheme.js";
@@ -178,8 +178,10 @@ function ApplyModal({ open, onClose }) {
   const { push } = useToast();
   const [colleges, setColleges] = useState([]);
   const [form, setForm] = useState({ name: "", email: "", phone: "", collegeId: "" });
+  const [docs, setDocs] = useState([]);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  const docRef = useRef(null);
 
   useEffect(() => {
     if (open) {
@@ -189,13 +191,17 @@ function ApplyModal({ open, onClose }) {
       });
       setDone(false);
       setForm({ name: "", email: "", phone: "", collegeId: "" });
+      setDocs([]);
     }
   }, [open]);
 
   const apply = async () => {
     setBusy(true);
     try {
-      await api.post("/admissions/apply", form);
+      const fd = new FormData();
+      Object.entries(form).forEach(([k, v]) => fd.append(k, v));
+      docs.forEach((f) => fd.append("documents", f));
+      await api.post("/admissions/apply", fd);
       setDone(true);
       push("Application submitted");
     } catch (e) {
@@ -235,6 +241,27 @@ function ApplyModal({ open, onClose }) {
           <Select label="College" id="apCollege" value={form.collegeId} onChange={(e) => setForm({ ...form, collegeId: e.target.value })}>
             {colleges.map((c) => <option key={c.id} value={c.id}>{c.name} — {c.city}</option>)}
           </Select>
+
+          <div className="space-y-1.5">
+            <label className="text-sm font-medium">Supporting documents (optional)</label>
+            <input ref={docRef} type="file" multiple accept=".pdf,.png,.jpg,.jpeg" className="hidden"
+              onChange={(e) => setDocs((d) => [...d, ...Array.from(e.target.files || [])].slice(0, 5))} />
+            {docs.map((f, i) => (
+              <div key={i} className="flex items-center gap-2 rounded-lg border border-border px-3 py-1.5 text-sm">
+                <Paperclip size={14} className="shrink-0 text-primary" />
+                <span className="min-w-0 flex-1 truncate">{f.name}</span>
+                <button type="button" onClick={() => setDocs((d) => d.filter((_, j) => j !== i))} className="text-muted-fg hover:text-destructive" aria-label="Remove">
+                  <X size={14} />
+                </button>
+              </div>
+            ))}
+            {docs.length < 5 && (
+              <button type="button" onClick={() => docRef.current?.click()}
+                className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-border px-3 py-2 text-sm text-muted-fg hover:bg-muted focus-ring cursor-pointer">
+                <Paperclip size={14} /> Attach marksheet / ID (PDF or image)
+              </button>
+            )}
+          </div>
         </div>
       )}
     </Modal>

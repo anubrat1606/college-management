@@ -8,6 +8,7 @@ import {
   getCollege,
   logActivity,
   getApplicationStatusByEmail,
+  createFileRecord,
 } from "../data/store.js";
 
 // GET /api/admissions/status?email= — PUBLIC: an applicant checks their status
@@ -24,13 +25,23 @@ export function publicColleges(_req, res) {
   res.json(listColleges().map((c) => ({ id: c.id, name: c.name, city: c.city })));
 }
 
-// POST /api/admissions/apply — PUBLIC (unauthenticated). Creates a pending application only.
+// POST /api/admissions/apply — PUBLIC (unauthenticated). Creates a pending application
+// (accepts optional supporting documents via multipart).
 export function apply(req, res) {
   const { name, email, phone, collegeId, departmentId } = req.body || {};
   if (!name || !email || !collegeId)
     return res.status(400).json({ error: "name, email and collegeId are required" });
   if (!getCollege(collegeId)) return res.status(400).json({ error: "Unknown college" });
-  const app = createApplication({ name, email, phone, collegeId, departmentId });
+
+  const documents = (req.files || []).map((f) => {
+    const rec = createFileRecord({
+      ownerId: null, kind: "document", originalName: f.originalname,
+      storedName: f.filename, mime: f.mimetype, size: f.size,
+    });
+    return { id: rec.id, name: rec.originalName };
+  });
+
+  const app = createApplication({ name, email, phone, collegeId, departmentId, documents });
   res.status(201).json({ ok: true, application: { id: app.id, status: app.status } });
 }
 

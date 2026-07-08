@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { UserPlus, Check, X, Inbox } from "lucide-react";
+import { UserPlus, Check, X, Inbox, FileText } from "lucide-react";
 import { useFetch } from "../../lib/useFetch.js";
 import api from "../../lib/api.js";
+import { downloadFile } from "../../lib/uploads.js";
 import PageHeader from "../../components/ui/PageHeader.jsx";
 import KpiCard from "../../components/ui/KpiCard.jsx";
 import { Card, Skeleton, EmptyState, Badge, Button, useToast } from "../../components/ui/index.jsx";
@@ -75,6 +76,16 @@ export default function Admissions() {
                 </div>
                 <p className="text-xs text-muted-fg">{app.email}{app.phone ? ` · ${app.phone}` : ""}</p>
                 <p className="text-xs text-muted-fg">{app.departmentName || "Any dept"} · {app.collegeName} · applied {app.appliedAt}</p>
+                {app.documents?.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {app.documents.map((d) => (
+                      <button key={d.id} onClick={() => downloadFile(d.id, d.name)}
+                        className="flex items-center gap-1.5 rounded-md border border-border px-2 py-1 text-xs text-primary hover:bg-muted focus-ring cursor-pointer" title={d.name}>
+                        <FileText size={12} /> <span className="max-w-[10rem] truncate">{d.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
               {app.status === "pending" && (
                 <div className="flex gap-2">

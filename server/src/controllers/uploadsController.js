@@ -19,12 +19,14 @@ const storage = multer.diskStorage({
   filename: (_req, file, cb) => cb(null, `${Date.now()}_${nanoid(6)}${extname(file.originalname).slice(0, 8)}`),
 });
 
-// shared multer middleware — 8MB cap, allow-list of types
-export const upload = multer({
+// shared multer instance — 8MB cap, allow-list of types
+const uploader = multer({
   storage,
   limits: { fileSize: 8 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => cb(null, ALLOWED.has(file.mimetype)),
-}).single("file");
+});
+export const upload = uploader.single("file");
+export const uploadDocuments = uploader.array("documents", 5); // for the public apply form
 
 // surface multer errors (size/type) as clean JSON
 export function uploadErrors(err, _req, res, next) {

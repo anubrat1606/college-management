@@ -21,6 +21,7 @@ db.exec(schema);
 const safeAlter = (sql) => { try { db.exec(sql); } catch { /* column already exists */ } };
 safeAlter("ALTER TABLE users ADD COLUMN avatarFileId TEXT");
 safeAlter("ALTER TABLE submissions ADD COLUMN fileId TEXT");
+safeAlter("ALTER TABLE applications ADD COLUMN documents TEXT"); // JSON array of {id,name}
 
 // convenience helpers
 export const all = (sql, ...params) => db.prepare(sql).all(...params);

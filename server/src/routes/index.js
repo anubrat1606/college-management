@@ -27,7 +27,7 @@ const router = Router();
 // ---- public ----
 router.post("/auth/login", auth.login);
 router.get("/admissions/colleges", admissions.publicColleges);
-router.post("/admissions/apply", admissions.apply);
+router.post("/admissions/apply", uploads.uploadDocuments, uploads.uploadErrors, admissions.apply);
 router.get("/admissions/status", admissions.status);
 router.get("/public/avatar/:id", uploads.serveAvatar);
 

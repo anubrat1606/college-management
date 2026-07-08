@@ -570,11 +570,13 @@ export const getApplicationStatusByEmail = (email) =>
 // ---- admissions (Phase E) ----
 export const createApplication = (data) => {
   const id = `app_${nanoid(6)}`;
-  run("INSERT INTO applications (id, name, email, phone, collegeId, departmentId, status, appliedAt) VALUES (?,?,?,?,?,?, 'pending', ?)",
+  run("INSERT INTO applications (id, name, email, phone, collegeId, departmentId, status, appliedAt, documents) VALUES (?,?,?,?,?,?, 'pending', ?, ?)",
     id, data.name, data.email, data.phone || null, data.collegeId, data.departmentId || null,
-    new Date().toISOString().slice(0, 10));
+    new Date().toISOString().slice(0, 10), data.documents ? JSON.stringify(data.documents) : null);
   return get("SELECT * FROM applications WHERE id = ?", id);
 };
+
+const parseDocs = (a) => (a ? { ...a, documents: a.documents ? JSON.parse(a.documents) : [] } : a);
 
 export const listApplications = (scope) => {
   let where = "";
@@ -585,7 +587,7 @@ export const listApplications = (scope) => {
      FROM applications a LEFT JOIN colleges c ON c.id = a.collegeId LEFT JOIN departments d ON d.id = a.departmentId
      ${where} ORDER BY (a.status='pending') DESC, a.appliedAt DESC`,
     ...params
-  );
+  ).map(parseDocs);
 };
 
 export const getApplication = (id) => get("SELECT * FROM applications WHERE id = ?", id);
