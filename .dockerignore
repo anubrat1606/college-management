@@ -1,0 +1,11 @@
+**/node_modules
+**/dist
+server/data
+server/uploads
+*.db
+*.db-shm
+*.db-wal
+.git
+.github
+*.log
+.DS_Store

@@ -1,0 +1,18 @@
+# One-click deploy on Render — https://render.com
+# New + → Blueprint → connect this repo. Render reads this file.
+services:
+  - type: web
+    name: campusos
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: JWT_SECRET
+        generateValue: true
+    # Free tier has an ephemeral disk (the demo DB reseeds on each deploy).
+    # For persistent data, switch to a paid plan and uncomment:
+    # disk:
+    #   name: campusos-data
+    #   mountPath: /app/server/data
+    #   sizeGB: 1
