@@ -71,8 +71,20 @@ and injects `DATABASE_URL`. Nothing to do. (Free tier expires after 30 days.)
 
 > Verify: log in, add a college, redeploy — the college is still there. (Verified locally against
 > PGlite, the same Postgres engine, incl. writes, transactions, and a restart.)
-> Note: uploaded files (`server/uploads`) are still local disk — move them to S3/R2 for full
-> durability (Roadmap Phase 1).
+
+### Uploaded files (avatars / submissions / admission docs)
+By default files are written to local disk (`server/uploads`), which is ephemeral on free hosts.
+For durable, shared storage, set `S3_BUCKET` + credentials and the app writes to any S3-compatible
+store — **AWS S3**, **Cloudflare R2**, or **Backblaze B2** (all have free tiers):
+
+| Var | Notes |
+|-----|-------|
+| `S3_BUCKET` | bucket name (enables S3 mode) |
+| `S3_ENDPOINT` | set for R2/B2/MinIO; **omit for AWS S3** |
+| `S3_REGION` | `auto` for R2; your region for S3/B2 |
+| `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | access keys scoped to the bucket |
+
+Leave `S3_BUCKET` unset to keep using local disk.
 
 ## Environment
 | Var | Purpose | Default |

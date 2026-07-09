@@ -10,6 +10,7 @@ import {
   getApplicationStatusByEmail,
   createFileRecord,
 } from "../data/store.js";
+import { saveUpload } from "../lib/storage.js";
 
 // GET /api/admissions/status?email= — PUBLIC: an applicant checks their status
 export async function status(req, res) {
@@ -34,9 +35,10 @@ export async function apply(req, res) {
   if (!(await getCollege(collegeId))) return res.status(400).json({ error: "Unknown college" });
 
   const documents = await Promise.all((req.files || []).map(async (f) => {
+    const storedName = await saveUpload(f);
     const rec = await createFileRecord({
       ownerId: null, kind: "document", originalName: f.originalname,
-      storedName: f.filename, mime: f.mimetype, size: f.size,
+      storedName, mime: f.mimetype, size: f.size,
     });
     return { id: rec.id, name: rec.originalName };
   }));
