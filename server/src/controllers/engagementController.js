@@ -15,25 +15,26 @@ import {
 } from "../data/store.js";
 
 // ---- notifications ----
-export function notifications(req, res) {
-  res.json({ items: listNotifications(req.user.id), unread: unreadCount(req.user.id) });
+export async function notifications(req, res) {
+  const [items, unread] = await Promise.all([listNotifications(req.user.id), unreadCount(req.user.id)]);
+  res.json({ items, unread });
 }
-export function readNotification(req, res) {
-  markNotificationRead(req.params.id, req.user.id);
-  res.json({ ok: true, unread: unreadCount(req.user.id) });
+export async function readNotification(req, res) {
+  await markNotificationRead(req.params.id, req.user.id);
+  res.json({ ok: true, unread: await unreadCount(req.user.id) });
 }
-export function readAllNotifications(req, res) {
-  markAllNotificationsRead(req.user.id);
+export async function readAllNotifications(req, res) {
+  await markAllNotificationsRead(req.user.id);
   res.json({ ok: true, unread: 0 });
 }
 
 // ---- activity feed ----
-export function activity(req, res) {
-  res.json(listActivity(req.user));
+export async function activity(req, res) {
+  res.json(await listActivity(req.user));
 }
 
 // ---- notice authoring / broadcast ----
-export function createNoticePost(req, res) {
+export async function createNoticePost(req, res) {
   const { title, body, scope } = req.body || {};
   if (!title || !scope) return res.status(400).json({ error: "title and scope are required" });
 
@@ -55,27 +56,27 @@ export function createNoticePost(req, res) {
     return res.status(400).json({ error: "Invalid scope" });
   }
 
-  const saved = createNotice(notice);
+  const saved = await createNotice(notice);
   // fan out a notification to everyone in scope (except author)
-  const targets = usersInScope(saved).filter((id) => id !== u.id);
-  targets.forEach((id) => createNotification(id, `New notice: ${title}`, "/"));
-  logActivity(u, `posted a ${scope} notice`, title);
+  const targets = (await usersInScope(saved)).filter((id) => id !== u.id);
+  await Promise.all(targets.map((id) => createNotification(id, `New notice: ${title}`, "/")));
+  await logActivity(u, `posted a ${scope} notice`, title);
   res.status(201).json({ notice: saved, notified: targets.length });
 }
 
 // ---- profile & settings ----
-export function updateMe(req, res) {
-  const updated = updateProfile(req.user.id, { name: req.body?.name });
+export async function updateMe(req, res) {
+  const updated = await updateProfile(req.user.id, { name: req.body?.name });
   res.json({ user: updated });
 }
 
-export function changePassword(req, res) {
+export async function changePassword(req, res) {
   const { currentPassword, newPassword } = req.body || {};
   if (!currentPassword || !newPassword) return res.status(400).json({ error: "currentPassword and newPassword are required" });
   if (newPassword.length < 6) return res.status(400).json({ error: "New password must be at least 6 characters" });
-  const user = findUserById(req.user.id);
+  const user = await findUserById(req.user.id);
   if (!bcrypt.compareSync(currentPassword, user.passwordHash))
     return res.status(400).json({ error: "Current password is incorrect" });
-  updatePassword(req.user.id, bcrypt.hashSync(newPassword, 8));
+  await updatePassword(req.user.id, bcrypt.hashSync(newPassword, 8));
   res.json({ ok: true });
 }

@@ -36,9 +36,9 @@ export function uploadErrors(err, _req, res, next) {
 }
 
 // POST /api/uploads?kind=submission|document
-export function uploadFile(req, res) {
+export async function uploadFile(req, res) {
   if (!req.file) return res.status(400).json({ error: "No file, or unsupported type" });
-  const rec = createFileRecord({
+  const rec = await createFileRecord({
     ownerId: req.user.id, kind: req.query.kind || "document",
     originalName: req.file.originalname, storedName: req.file.filename,
     mime: req.file.mimetype, size: req.file.size,
@@ -47,8 +47,8 @@ export function uploadFile(req, res) {
 }
 
 // GET /api/files/:id — access-controlled serving
-export function serveFile(req, res) {
-  const f = getFile(req.params.id);
+export async function serveFile(req, res) {
+  const f = await getFile(req.params.id);
   if (!f) return res.status(404).json({ error: "Not found" });
   const u = req.user;
   const isStaff = ["university", "college", "hod", "faculty"].includes(u.role);
@@ -62,8 +62,8 @@ export function serveFile(req, res) {
 }
 
 // GET /api/public/avatar/:id — PUBLIC, avatars only (safe to load via <img>)
-export function serveAvatar(req, res) {
-  const f = getFile(req.params.id);
+export async function serveAvatar(req, res) {
+  const f = await getFile(req.params.id);
   if (!f || f.kind !== "avatar") return res.status(404).end();
   const path = join(UPLOAD_DIR, f.storedName);
   if (!existsSync(path)) return res.status(404).end();
@@ -73,13 +73,13 @@ export function serveAvatar(req, res) {
 }
 
 // POST /api/me/avatar (multipart image)
-export function setAvatar(req, res) {
+export async function setAvatar(req, res) {
   if (!req.file) return res.status(400).json({ error: "No image, or unsupported type" });
   if (!req.file.mimetype.startsWith("image/")) return res.status(400).json({ error: "Avatar must be an image" });
-  const rec = createFileRecord({
+  const rec = await createFileRecord({
     ownerId: req.user.id, kind: "avatar", originalName: req.file.originalname,
     storedName: req.file.filename, mime: req.file.mimetype, size: req.file.size,
   });
-  const user = setUserAvatar(req.user.id, rec.id);
+  const user = await setUserAvatar(req.user.id, rec.id);
   res.json({ avatarFileId: rec.id, user });
 }

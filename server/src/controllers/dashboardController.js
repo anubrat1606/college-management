@@ -1,9 +1,5 @@
 import {
   getDb,
-  listColleges,
-  listDepartments,
-  listUsers,
-  listCourses,
   getStudentAttendance,
   getStudentResults,
   getStudentEnrollments,
@@ -12,39 +8,44 @@ import {
   listCourseSessions,
 } from "../data/store.js";
 
-const countSessions = (courseIds) =>
-  courseIds.reduce((sum, id) => sum + listCourseSessions(id).length, 0);
+const countSessions = async (courseIds) => {
+  const lists = await Promise.all(courseIds.map((id) => listCourseSessions(id)));
+  return lists.reduce((sum, arr) => sum + arr.length, 0);
+};
 
 const avg = (nums) => (nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : 0);
 
+const courseAttendanceRows = (courses) =>
+  Promise.all(courses.map(async (c) => {
+    const rows = await getCourseAttendance(c.id);
+    return { name: c.code, fullName: c.title, attendance: Math.round(avg(rows.map((r) => r.percentage))) };
+  }));
+
 // Role-aware dashboard summary — the numbers each role is allowed to see.
-export function dashboard(req, res) {
+export async function dashboard(req, res) {
   const u = req.user;
-  const db = getDb();
+  const db = await getDb();
 
   if (u.role === "university") return res.json(universityDash(db));
   if (u.role === "college") return res.json(collegeDash(db, u));
-  if (u.role === "hod") return res.json(hodDash(db, u));
-  if (u.role === "faculty") return res.json(facultyDash(db, u));
-  return res.json(studentDash(db, u));
+  if (u.role === "hod") return res.json(await hodDash(db, u));
+  if (u.role === "faculty") return res.json(await facultyDash(db, u));
+  return res.json(await studentDash(db, u));
 }
 
-function facultyDash(db, u) {
+async function facultyDash(db, u) {
   const courses = db.courses.filter((c) => c.facultyId === u.id);
   const courseIds = courses.map((c) => c.id);
   const studentIds = new Set(
     db.enrollments.filter((e) => courseIds.includes(e.courseId)).map((e) => e.studentId)
   );
-  const attByCourse = courses.map((c) => {
-    const rows = getCourseAttendance(c.id);
-    return { name: c.code, fullName: c.title, attendance: Math.round(avg(rows.map((r) => r.percentage))) };
-  });
+  const attByCourse = await courseAttendanceRows(courses);
   return {
     role: "faculty",
     kpis: [
       { label: "My Courses", value: courses.length, icon: "book" },
       { label: "My Students", value: studentIds.size, icon: "graduation" },
-      { label: "Classes Held", value: db.courses.length ? countSessions(courseIds) : 0, icon: "check" },
+      { label: "Classes Held", value: db.courses.length ? await countSessions(courseIds) : 0, icon: "check" },
       { label: "Avg Attendance", value: `${Math.round(avg(attByCourse.map((a) => a.attendance)))}%`, icon: "trend" },
     ],
     charts: { attByCourse },
@@ -100,14 +101,11 @@ function collegeDash(db, u) {
   };
 }
 
-function hodDash(db, u) {
+async function hodDash(db, u) {
   const students = db.users.filter((x) => x.role === "student" && x.departmentId === u.departmentId);
   const faculty = db.users.filter((x) => x.role === "faculty" && x.departmentId === u.departmentId);
   const courses = db.courses.filter((c) => c.departmentId === u.departmentId);
-  const attByCourse = courses.map((c) => {
-    const rows = getCourseAttendance(c.id);
-    return { name: c.code, fullName: c.title, attendance: Math.round(avg(rows.map((r) => r.percentage))) };
-  });
+  const attByCourse = await courseAttendanceRows(courses);
 
   return {
     role: "hod",
@@ -125,19 +123,21 @@ function hodDash(db, u) {
   };
 }
 
-function studentDash(db, u) {
-  const attendance = getStudentAttendance(u.id);
-  const results = getStudentResults(u.id);
-  const enrollments = getStudentEnrollments(u.id);
+async function studentDash(db, u) {
+  const [attendance, results, enrollments] = await Promise.all([
+    getStudentAttendance(u.id),
+    getStudentResults(u.id),
+    getStudentEnrollments(u.id),
+  ]);
   const cgpa = results.length
     ? (results.reduce((a, r) => a + r.points * r.credits, 0) /
         results.reduce((a, r) => a + r.credits, 0)).toFixed(2)
     : "0.00";
   const totalCredits = results.reduce((a, r) => a + r.credits, 0);
-  const attByCourse = attendance.map((a) => {
-    const c = getCourse(a.courseId);
+  const attByCourse = await Promise.all(attendance.map(async (a) => {
+    const c = await getCourse(a.courseId);
     return { name: c?.code || a.courseId, fullName: c?.title, percentage: a.percentage };
-  });
+  }));
 
   return {
     role: "student",

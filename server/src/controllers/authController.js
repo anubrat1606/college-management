@@ -3,11 +3,11 @@ import bcrypt from "bcryptjs";
 import { config } from "../config.js";
 import { findUserByEmail, publicUser, getCollege, getDepartment } from "../data/store.js";
 
-export function login(req, res) {
+export async function login(req, res) {
   const { email, password } = req.body || {};
   if (!email || !password) return res.status(400).json({ error: "Email and password are required" });
 
-  const user = findUserByEmail(email);
+  const user = await findUserByEmail(email);
   if (!user || !bcrypt.compareSync(password, user.passwordHash)) {
     return res.status(401).json({ error: "Invalid email or password" });
   }
@@ -19,17 +19,17 @@ export function login(req, res) {
     expiresIn: config.jwtExpiresIn,
   });
 
-  res.json({ token, user: enrich(publicUser(user)) });
+  res.json({ token, user: await enrich(publicUser(user)) });
 }
 
-export function me(req, res) {
-  res.json({ user: enrich(req.user) });
+export async function me(req, res) {
+  res.json({ user: await enrich(req.user) });
 }
 
 // attach human-readable college/department names for the UI
-function enrich(user) {
+async function enrich(user) {
   const out = { ...user };
-  if (user.collegeId) out.collegeName = getCollege(user.collegeId)?.name;
-  if (user.departmentId) out.departmentName = getDepartment(user.departmentId)?.name;
+  if (user.collegeId) out.collegeName = (await getCollege(user.collegeId))?.name;
+  if (user.departmentId) out.departmentName = (await getDepartment(user.departmentId))?.name;
   return out;
 }

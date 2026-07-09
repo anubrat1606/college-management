@@ -1,10 +1,7 @@
-import { db, all, get, run } from "./db.js";
-import { seedIfEmpty, reseed } from "./seed.js";
+import { all, get, run, withTx } from "./db.js";
+import { reseed } from "./seed.js";
 import { nanoid } from "nanoid";
 import bcrypt from "bcryptjs";
-
-// Ensure data exists on first boot.
-seedIfEmpty();
 
 export const resetDb = () => reseed();
 
@@ -27,14 +24,14 @@ export const getDepartment = (id) => get("SELECT * FROM departments WHERE id = ?
 export const getCourse = (id) => get("SELECT * FROM courses WHERE id = ?", id);
 
 // ---- raw snapshot for controllers that filter in JS (small data sets) ----
-export const getDb = () => ({
-  university: getUniversity(),
-  colleges: all("SELECT * FROM colleges"),
-  departments: all("SELECT * FROM departments"),
-  users: all("SELECT * FROM users"),
-  courses: all("SELECT * FROM courses"),
-  enrollments: all("SELECT * FROM enrollments"),
-  results: all("SELECT * FROM results"),
+export const getDb = async () => ({
+  university: await getUniversity(),
+  colleges: await all("SELECT * FROM colleges"),
+  departments: await all("SELECT * FROM departments"),
+  users: await all("SELECT * FROM users"),
+  courses: await all("SELECT * FROM courses"),
+  enrollments: await all("SELECT * FROM enrollments"),
+  results: await all("SELECT * FROM results"),
 });
 
 // ---- scope-aware collections ----
@@ -47,14 +44,14 @@ export const listDepartments = (scope) => {
   return all("SELECT * FROM departments");
 };
 
-export const listUsers = (scope, role) => {
+export const listUsers = async (scope, role) => {
   const clauses = [];
   const params = [];
   if (role) { clauses.push("role = ?"); params.push(role); }
   if (scope.role === "college") { clauses.push("collegeId = ?"); params.push(scope.collegeId); }
   if (scope.role === "hod" || scope.role === "faculty") { clauses.push("departmentId = ?"); params.push(scope.departmentId); }
   const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
-  return all(`SELECT * FROM users ${where}`, ...params).map(stripSecret);
+  return (await all(`SELECT * FROM users ${where}`, ...params)).map(stripSecret);
 };
 
 export const listCourses = (scope) => {
@@ -69,8 +66,8 @@ export const listCourses = (scope) => {
   return all("SELECT * FROM courses");
 };
 
-export const listNotices = (scope) => {
-  const rows = all("SELECT * FROM notices").filter((n) => {
+export const listNotices = async (scope) => {
+  const rows = (await all("SELECT * FROM notices")).filter((n) => {
     if (n.scope === "university") return true;
     if (n.scope === "college") return scope.role === "university" || n.collegeId === scope.collegeId;
     if (n.scope === "department")
@@ -87,17 +84,17 @@ export const listNotices = (scope) => {
 // ---- attendance aggregates (from live records) ----
 const AGG_BY_STUDENT_COURSE = `
   SELECT studentId, courseId,
-         COUNT(*) AS total,
-         SUM(CASE WHEN status='present' THEN 1 ELSE 0 END) AS present
+         COUNT(*)::int AS total,
+         SUM(CASE WHEN status='present' THEN 1 ELSE 0 END)::int AS present
   FROM attendance_records`;
 
 const withPct = (r) => ({ ...r, percentage: r.total ? Math.round((r.present / r.total) * 100) : 0 });
 
-export const getStudentAttendance = (studentId) =>
-  all(`${AGG_BY_STUDENT_COURSE} WHERE studentId = ? GROUP BY courseId`, studentId).map(withPct);
+export const getStudentAttendance = async (studentId) =>
+  (await all(`${AGG_BY_STUDENT_COURSE} WHERE studentId = ? GROUP BY studentId, courseId`, studentId)).map(withPct);
 
-export const getCourseAttendance = (courseId) =>
-  all(`${AGG_BY_STUDENT_COURSE} WHERE courseId = ? GROUP BY studentId`, courseId).map(withPct);
+export const getCourseAttendance = async (courseId) =>
+  (await all(`${AGG_BY_STUDENT_COURSE} WHERE courseId = ? GROUP BY studentId, courseId`, courseId)).map(withPct);
 
 // enrolled students for a course (roster) — used when taking attendance
 export const getCourseRoster = (courseId) =>
@@ -111,17 +108,16 @@ export const getCourseRoster = (courseId) =>
 export const listCourseSessions = (courseId) =>
   all("SELECT * FROM attendance_sessions WHERE courseId = ? ORDER BY date DESC", courseId);
 
-export const createAttendanceSession = ({ courseId, facultyId, departmentId, date, topic, records }) => {
+export const createAttendanceSession = async ({ courseId, facultyId, departmentId, date, topic, records }) => {
   const sessionId = `sess_${nanoid(6)}`;
-  const tx = db.transaction(() => {
-    run("INSERT INTO attendance_sessions (id, courseId, facultyId, departmentId, date, topic) VALUES (?,?,?,?,?,?)",
+  await withTx(async (q) => {
+    await q("INSERT INTO attendance_sessions (id, courseId, facultyId, departmentId, date, topic) VALUES (?,?,?,?,?,?)",
       sessionId, courseId, facultyId || null, departmentId || null, date, topic || null);
     for (const r of records || []) {
-      run("INSERT INTO attendance_records (id, sessionId, studentId, courseId, status) VALUES (?,?,?,?,?)",
+      await q("INSERT INTO attendance_records (id, sessionId, studentId, courseId, status) VALUES (?,?,?,?,?)",
         `att_${nanoid(8)}`, sessionId, r.studentId, courseId, r.status || "present");
     }
   });
-  tx();
   return get("SELECT * FROM attendance_sessions WHERE id = ?", sessionId);
 };
 
@@ -146,44 +142,43 @@ export const getStudentInvoices = (studentId) =>
 export const getInvoice = (id) => get("SELECT * FROM invoices WHERE id = ?", id);
 export const getPayment = (id) => get("SELECT * FROM payments WHERE id = ?", id);
 
-export const payInvoice = (invoiceId, { method = "card" } = {}) => {
-  const inv = getInvoice(invoiceId);
+export const payInvoice = async (invoiceId, { method = "card" } = {}) => {
+  const inv = await getInvoice(invoiceId);
   if (!inv || inv.status === "paid") return null;
   const paymentId = `pay_${nanoid(8)}`;
   const reference = `TXN${nanoid(10).toUpperCase()}`;
-  const tx = db.transaction(() => {
-    run("UPDATE invoices SET status = 'paid' WHERE id = ?", invoiceId);
-    run("INSERT INTO payments (id, invoiceId, studentId, amount, method, paidAt, reference) VALUES (?,?,?,?,?,?,?)",
+  await withTx(async (q) => {
+    await q("UPDATE invoices SET status = 'paid' WHERE id = ?", invoiceId);
+    await q("INSERT INTO payments (id, invoiceId, studentId, amount, method, paidAt, reference) VALUES (?,?,?,?,?,?,?)",
       paymentId, invoiceId, inv.studentId, inv.amount, method, new Date().toISOString().slice(0, 10), reference);
   });
-  tx();
   return getPayment(paymentId);
 };
 
 // role-scoped finance rollup
-export const financeSummary = (scope) => {
+export const financeSummary = async (scope) => {
   let where = "";
   const params = [];
   if (scope.role === "college") { where = "WHERE collegeId = ?"; params.push(scope.collegeId); }
   if (scope.role === "hod") { where = "WHERE departmentId = ?"; params.push(scope.departmentId); }
-  const invoices = all(`SELECT * FROM invoices ${where}`, ...params);
+  const invoices = await all(`SELECT * FROM invoices ${where}`, ...params);
   const collected = invoices.filter((i) => i.status === "paid").reduce((a, i) => a + i.amount, 0);
   const pending = invoices.filter((i) => i.status !== "paid").reduce((a, i) => a + i.amount, 0);
 
   // breakdown by college (university) or by department (college)
   let breakdown = [];
   if (scope.role === "university") {
-    breakdown = all(`
+    breakdown = await all(`
       SELECT c.code AS name, c.name AS fullName,
-             SUM(CASE WHEN i.status='paid' THEN i.amount ELSE 0 END) AS collected,
-             SUM(CASE WHEN i.status!='paid' THEN i.amount ELSE 0 END) AS pending
-      FROM invoices i JOIN colleges c ON c.id = i.collegeId GROUP BY c.id ORDER BY collected DESC`);
+             SUM(CASE WHEN i.status='paid' THEN i.amount ELSE 0 END)::int AS collected,
+             SUM(CASE WHEN i.status!='paid' THEN i.amount ELSE 0 END)::int AS pending
+      FROM invoices i JOIN colleges c ON c.id = i.collegeId GROUP BY c.id, c.code, c.name ORDER BY collected DESC`);
   } else if (scope.role === "college") {
-    breakdown = all(`
+    breakdown = await all(`
       SELECT d.code AS name, d.name AS fullName,
-             SUM(CASE WHEN i.status='paid' THEN i.amount ELSE 0 END) AS collected,
-             SUM(CASE WHEN i.status!='paid' THEN i.amount ELSE 0 END) AS pending
-      FROM invoices i JOIN departments d ON d.id = i.departmentId WHERE i.collegeId = ? GROUP BY d.id`, scope.collegeId);
+             SUM(CASE WHEN i.status='paid' THEN i.amount ELSE 0 END)::int AS collected,
+             SUM(CASE WHEN i.status!='paid' THEN i.amount ELSE 0 END)::int AS pending
+      FROM invoices i JOIN departments d ON d.id = i.departmentId WHERE i.collegeId = ? GROUP BY d.id, d.code, d.name`, scope.collegeId);
   }
 
   return {
@@ -215,9 +210,9 @@ export const listCourseExams = (courseId) =>
 
 export const getExam = (id) => get("SELECT * FROM exams WHERE id = ?", id);
 
-export const createExam = (data) => {
+export const createExam = async (data) => {
   const id = `exam_${nanoid(6)}`;
-  run("INSERT INTO exams (id, courseId, departmentId, name, type, date, maxMarks) VALUES (?,?,?,?,?,?,?)",
+  await run("INSERT INTO exams (id, courseId, departmentId, name, type, date, maxMarks) VALUES (?,?,?,?,?,?,?)",
     id, data.courseId, data.departmentId || null, data.name, data.type || "midterm", data.date || null, data.maxMarks || 100);
   return getExam(id);
 };
@@ -231,10 +226,10 @@ export const getExamMarks = (examId) =>
   );
 
 // insert-or-update a student's marks for an exam
-export const upsertExamMark = (examId, courseId, studentId, marks) => {
-  const existing = get("SELECT id FROM exam_marks WHERE examId = ? AND studentId = ?", examId, studentId);
-  if (existing) run("UPDATE exam_marks SET marks = ? WHERE id = ?", marks, existing.id);
-  else run("INSERT INTO exam_marks (id, examId, studentId, courseId, marks) VALUES (?,?,?,?,?)",
+export const upsertExamMark = async (examId, courseId, studentId, marks) => {
+  const existing = await get("SELECT id FROM exam_marks WHERE examId = ? AND studentId = ?", examId, studentId);
+  if (existing) await run("UPDATE exam_marks SET marks = ? WHERE id = ?", marks, existing.id);
+  else await run("INSERT INTO exam_marks (id, examId, studentId, courseId, marks) VALUES (?,?,?,?,?)",
     `mark_${nanoid(8)}`, examId, studentId, courseId, marks);
 };
 
@@ -255,55 +250,55 @@ export const getCourseResults = (courseId) =>
   all("SELECT * FROM results WHERE courseId = ?", courseId);
 
 // ---- mutations ----
-export const createCollege = (data) => {
+export const createCollege = async (data) => {
   const id = `college_${nanoid(6)}`;
-  const uni = getUniversity();
-  run("INSERT INTO colleges (id, universityId, name, city, code, adminId) VALUES (?,?,?,?,?,?)",
+  const uni = await getUniversity();
+  await run("INSERT INTO colleges (id, universityId, name, city, code, adminId) VALUES (?,?,?,?,?,?)",
     id, uni.id, data.name, data.city, data.code, data.adminId || null);
   return getCollege(id);
 };
-export const updateCollege = (id, data) => {
-  const c = getCollege(id);
+export const updateCollege = async (id, data) => {
+  const c = await getCollege(id);
   if (!c) return null;
   const next = { ...c, ...data };
-  run("UPDATE colleges SET name=?, city=?, code=?, adminId=? WHERE id=?",
+  await run("UPDATE colleges SET name=?, city=?, code=?, adminId=? WHERE id=?",
     next.name, next.city, next.code, next.adminId, id);
   return getCollege(id);
 };
-export const deleteCollege = (id) => run("DELETE FROM colleges WHERE id=?", id).changes > 0;
+export const deleteCollege = async (id) => (await run("DELETE FROM colleges WHERE id=?", id)).changes > 0;
 
-export const createDepartment = (data) => {
+export const createDepartment = async (data) => {
   const id = `dept_${nanoid(6)}`;
-  run("INSERT INTO departments (id, universityId, collegeId, name, code, hodId) VALUES (?,?,?,?,?,?)",
+  await run("INSERT INTO departments (id, universityId, collegeId, name, code, hodId) VALUES (?,?,?,?,?,?)",
     id, data.universityId || null, data.collegeId, data.name, data.code, data.hodId || null);
   return getDepartment(id);
 };
-export const updateDepartment = (id, data) => {
-  const d = getDepartment(id);
+export const updateDepartment = async (id, data) => {
+  const d = await getDepartment(id);
   if (!d) return null;
   const next = { ...d, ...data };
-  run("UPDATE departments SET name=?, code=?, hodId=? WHERE id=?", next.name, next.code, next.hodId, id);
+  await run("UPDATE departments SET name=?, code=?, hodId=? WHERE id=?", next.name, next.code, next.hodId, id);
   return getDepartment(id);
 };
-export const deleteDepartment = (id) => run("DELETE FROM departments WHERE id=?", id).changes > 0;
+export const deleteDepartment = async (id) => (await run("DELETE FROM departments WHERE id=?", id)).changes > 0;
 
-export const createCourse = (data) => {
+export const createCourse = async (data) => {
   const id = `course_${nanoid(6)}`;
-  run(`INSERT INTO courses (id, title, code, credits, semester, schedule, facultyId, departmentId, collegeId, universityId)
+  await run(`INSERT INTO courses (id, title, code, credits, semester, schedule, facultyId, departmentId, collegeId, universityId)
        VALUES (?,?,?,?,?,?,?,?,?,?)`,
     id, data.title, data.code, data.credits, data.semester, data.schedule,
     data.facultyId || null, data.departmentId, data.collegeId || null, data.universityId || null);
   return getCourse(id);
 };
-export const updateCourse = (id, data) => {
-  const c = getCourse(id);
+export const updateCourse = async (id, data) => {
+  const c = await getCourse(id);
   if (!c) return null;
   const n = { ...c, ...data };
-  run("UPDATE courses SET title=?, code=?, credits=?, semester=?, schedule=?, facultyId=? WHERE id=?",
+  await run("UPDATE courses SET title=?, code=?, credits=?, semester=?, schedule=?, facultyId=? WHERE id=?",
     n.title, n.code, n.credits, n.semester, n.schedule, n.facultyId, id);
   return getCourse(id);
 };
-export const deleteCourse = (id) => run("DELETE FROM courses WHERE id=?", id).changes > 0;
+export const deleteCourse = async (id) => (await run("DELETE FROM courses WHERE id=?", id)).changes > 0;
 
 // ---- library (Feature I) ----
 export const listBooks = (scope) => {
@@ -313,55 +308,53 @@ export const listBooks = (scope) => {
 
 export const getBook = (id) => get("SELECT * FROM books WHERE id = ?", id);
 
-export const createBook = (data) => {
+export const createBook = async (data) => {
   const id = `book_${nanoid(6)}`;
   const total = Number(data.totalCopies) || 1;
-  run("INSERT INTO books (id, title, author, isbn, category, collegeId, totalCopies, availableCopies) VALUES (?,?,?,?,?,?,?,?)",
+  await run("INSERT INTO books (id, title, author, isbn, category, collegeId, totalCopies, availableCopies) VALUES (?,?,?,?,?,?,?,?)",
     id, data.title, data.author || null, data.isbn || null, data.category || "General", data.collegeId, total, total);
   return getBook(id);
 };
 
-export const updateBook = (id, data) => {
-  const b = getBook(id);
+export const updateBook = async (id, data) => {
+  const b = await getBook(id);
   if (!b) return null;
   const n = { ...b, ...data };
   // keep availableCopies consistent when total changes
   const total = Number(n.totalCopies);
   const borrowed = b.totalCopies - b.availableCopies;
-  run("UPDATE books SET title=?, author=?, isbn=?, category=?, totalCopies=?, availableCopies=? WHERE id=?",
+  await run("UPDATE books SET title=?, author=?, isbn=?, category=?, totalCopies=?, availableCopies=? WHERE id=?",
     n.title, n.author, n.isbn, n.category, total, Math.max(0, total - borrowed), id);
   return getBook(id);
 };
 
-export const deleteBook = (id) => run("DELETE FROM books WHERE id = ?", id).changes > 0;
+export const deleteBook = async (id) => (await run("DELETE FROM books WHERE id = ?", id)).changes > 0;
 
 // student borrows a book (if a copy is available and not already holding it)
-export const issueBook = (bookId, student) => {
-  const book = getBook(bookId);
+export const issueBook = async (bookId, student) => {
+  const book = await getBook(bookId);
   if (!book) return { error: "Book not found" };
   if (book.availableCopies < 1) return { error: "No copies available" };
-  const existing = get("SELECT id FROM book_loans WHERE bookId=? AND studentId=? AND status='issued'", bookId, student.id);
+  const existing = await get("SELECT id FROM book_loans WHERE bookId=? AND studentId=? AND status='issued'", bookId, student.id);
   if (existing) return { error: "You already have this book" };
   const loanId = `loan_${nanoid(8)}`;
   const today = new Date().toISOString().slice(0, 10);
   const due = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
-  const tx = db.transaction(() => {
-    run("INSERT INTO book_loans (id, bookId, studentId, collegeId, issuedAt, dueAt, status) VALUES (?,?,?,?,?,?, 'issued')",
+  await withTx(async (q) => {
+    await q("INSERT INTO book_loans (id, bookId, studentId, collegeId, issuedAt, dueAt, status) VALUES (?,?,?,?,?,?, 'issued')",
       loanId, bookId, student.id, book.collegeId, today, due);
-    run("UPDATE books SET availableCopies = availableCopies - 1 WHERE id = ?", bookId);
+    await q("UPDATE books SET availableCopies = availableCopies - 1 WHERE id = ?", bookId);
   });
-  tx();
-  return { loan: get("SELECT * FROM book_loans WHERE id = ?", loanId) };
+  return { loan: await get("SELECT * FROM book_loans WHERE id = ?", loanId) };
 };
 
-export const returnLoan = (loanId, studentId) => {
-  const loan = get("SELECT * FROM book_loans WHERE id = ?", loanId);
+export const returnLoan = async (loanId, studentId) => {
+  const loan = await get("SELECT * FROM book_loans WHERE id = ?", loanId);
   if (!loan || loan.studentId !== studentId || loan.status !== "issued") return null;
-  const tx = db.transaction(() => {
-    run("UPDATE book_loans SET status='returned', returnedAt=? WHERE id=?", new Date().toISOString().slice(0, 10), loanId);
-    run("UPDATE books SET availableCopies = availableCopies + 1 WHERE id = ?", loan.bookId);
+  await withTx(async (q) => {
+    await q("UPDATE book_loans SET status='returned', returnedAt=? WHERE id=?", new Date().toISOString().slice(0, 10), loanId);
+    await q("UPDATE books SET availableCopies = availableCopies + 1 WHERE id = ?", loan.bookId);
   });
-  tx();
   return get("SELECT * FROM book_loans WHERE id = ?", loanId);
 };
 
@@ -384,9 +377,9 @@ export const listLoans = (scope) => {
 };
 
 // ---- leave management (Feature H) ----
-export const createLeaveRequest = (user, { fromDate, toDate, reason }) => {
+export const createLeaveRequest = async (user, { fromDate, toDate, reason }) => {
   const id = `leave_${nanoid(6)}`;
-  run(
+  await run(
     `INSERT INTO leave_requests (id, userId, userName, role, collegeId, departmentId, fromDate, toDate, reason, status, createdAt)
      VALUES (?,?,?,?,?,?,?,?,?, 'pending', ?)`,
     id, user.id, user.name, user.role, user.collegeId || null, user.departmentId || null,
@@ -412,11 +405,11 @@ export const listLeaveQueue = (scope) => {
   );
 };
 
-export const decideLeave = (id, status, deciderName) => {
-  const lr = getLeaveRequest(id);
+export const decideLeave = async (id, status, deciderName) => {
+  const lr = await getLeaveRequest(id);
   if (!lr || lr.status !== "pending") return null;
-  run("UPDATE leave_requests SET status = ?, decidedBy = ? WHERE id = ?", status, deciderName, id);
-  createNotification(lr.userId, `Your leave request (${lr.fromDate} → ${lr.toDate}) was ${status}.`, null);
+  await run("UPDATE leave_requests SET status = ?, decidedBy = ? WHERE id = ?", status, deciderName, id);
+  await createNotification(lr.userId, `Your leave request (${lr.fromDate} → ${lr.toDate}) was ${status}.`, null);
   return getLeaveRequest(id);
 };
 
@@ -439,9 +432,9 @@ export const listTimetable = (scope) => {
 export const getSlot = (id) => get("SELECT * FROM timetable_slots WHERE id = ?", id);
 
 // returns a conflict description if the proposed slot clashes, else null
-export const findSlotConflict = ({ day, startTime, endTime, facultyId, room, departmentId }) => {
+export const findSlotConflict = async ({ day, startTime, endTime, facultyId, room, departmentId }) => {
   const overlaps = (a) => day === a.day && startTime < a.endTime && endTime > a.startTime;
-  const sameDay = all("SELECT * FROM timetable_slots WHERE day = ?", day);
+  const sameDay = await all("SELECT * FROM timetable_slots WHERE day = ?", day);
   for (const a of sameDay) {
     if (!overlaps(a)) continue;
     if (facultyId && a.facultyId === facultyId)
@@ -452,27 +445,27 @@ export const findSlotConflict = ({ day, startTime, endTime, facultyId, room, dep
   return null;
 };
 
-export const createTimetableSlot = (data) => {
+export const createTimetableSlot = async (data) => {
   const id = `slot_${nanoid(6)}`;
-  run("INSERT INTO timetable_slots (id, courseId, departmentId, facultyId, day, startTime, endTime, room) VALUES (?,?,?,?,?,?,?,?)",
+  await run("INSERT INTO timetable_slots (id, courseId, departmentId, facultyId, day, startTime, endTime, room) VALUES (?,?,?,?,?,?,?,?)",
     id, data.courseId, data.departmentId, data.facultyId || null, data.day, data.startTime, data.endTime, data.room || null);
   return getSlot(id);
 };
 
-export const deleteTimetableSlot = (id) => run("DELETE FROM timetable_slots WHERE id = ?", id).changes > 0;
+export const deleteTimetableSlot = async (id) => (await run("DELETE FROM timetable_slots WHERE id = ?", id)).changes > 0;
 
 // ---- notifications & activity (Phase F) ----
 export const listNotifications = (userId) =>
   all("SELECT * FROM notifications WHERE userId = ? ORDER BY read ASC, createdAt DESC", userId);
 
-export const unreadCount = (userId) =>
-  get("SELECT COUNT(*) AS n FROM notifications WHERE userId = ? AND read = 0", userId).n;
+export const unreadCount = async (userId) =>
+  (await get("SELECT COUNT(*)::int AS n FROM notifications WHERE userId = ? AND read = 0", userId)).n;
 
-export const markNotificationRead = (id, userId) =>
-  run("UPDATE notifications SET read = 1 WHERE id = ? AND userId = ?", id, userId).changes > 0;
+export const markNotificationRead = async (id, userId) =>
+  (await run("UPDATE notifications SET read = 1 WHERE id = ? AND userId = ?", id, userId)).changes > 0;
 
-export const markAllNotificationsRead = (userId) =>
-  run("UPDATE notifications SET read = 1 WHERE userId = ?", userId).changes;
+export const markAllNotificationsRead = async (userId) =>
+  (await run("UPDATE notifications SET read = 1 WHERE userId = ?", userId)).changes;
 
 export const createNotification = (userId, text, link) =>
   run("INSERT INTO notifications (id, userId, text, link, read, createdAt) VALUES (?,?,?,?,0,?)",
@@ -495,82 +488,82 @@ export const listActivity = (scope, limit = 50) => {
 };
 
 // ---- notice authoring (Phase F) ----
-export const createNotice = (data) => {
+export const createNotice = async (data) => {
   const id = `notice_${nanoid(6)}`;
-  run("INSERT INTO notices (id, scope, universityId, collegeId, departmentId, title, body, date, author) VALUES (?,?,?,?,?,?,?,?,?)",
+  await run("INSERT INTO notices (id, scope, universityId, collegeId, departmentId, title, body, date, author) VALUES (?,?,?,?,?,?,?,?,?)",
     id, data.scope, data.universityId || null, data.collegeId || null, data.departmentId || null,
     data.title, data.body || null, new Date().toISOString().slice(0, 10), data.author || null);
   return get("SELECT * FROM notices WHERE id = ?", id);
 };
 
 // user ids targeted by a notice scope — for fanning out notifications
-export const usersInScope = ({ scope, collegeId, departmentId }) => {
-  if (scope === "university") return all("SELECT id FROM users").map((u) => u.id);
-  if (scope === "college") return all("SELECT id FROM users WHERE collegeId = ?", collegeId).map((u) => u.id);
-  if (scope === "department") return all("SELECT id FROM users WHERE departmentId = ?", departmentId).map((u) => u.id);
+export const usersInScope = async ({ scope, collegeId, departmentId }) => {
+  if (scope === "university") return (await all("SELECT id FROM users")).map((u) => u.id);
+  if (scope === "college") return (await all("SELECT id FROM users WHERE collegeId = ?", collegeId)).map((u) => u.id);
+  if (scope === "department") return (await all("SELECT id FROM users WHERE departmentId = ?", departmentId)).map((u) => u.id);
   return [];
 };
 
 // ---- profile (Phase F) ----
-export const updatePassword = (userId, newHash) =>
-  run("UPDATE users SET passwordHash = ? WHERE id = ?", newHash, userId).changes > 0;
+export const updatePassword = async (userId, newHash) =>
+  (await run("UPDATE users SET passwordHash = ? WHERE id = ?", newHash, userId)).changes > 0;
 
-export const updateProfile = (userId, { name }) => {
-  const u = findUserById(userId);
+export const updateProfile = async (userId, { name }) => {
+  const u = await findUserById(userId);
   if (!u) return null;
-  run("UPDATE users SET name = ? WHERE id = ?", name || u.name, userId);
-  return publicUser(findUserById(userId));
+  await run("UPDATE users SET name = ? WHERE id = ?", name || u.name, userId);
+  return publicUser(await findUserById(userId));
 };
 
 // ---- staff & access management (completion) ----
-export const createStaff = ({ role, name, email, collegeId, departmentId, title }) => {
-  if (findUserByEmail(email)) return { error: "That email is already in use" };
-  const uni = getUniversity();
+export const createStaff = async ({ role, name, email, collegeId, departmentId, title }) => {
+  if (await findUserByEmail(email)) return { error: "That email is already in use" };
+  const uni = await getUniversity();
   const id = `user_${nanoid(6)}`;
-  run(
+  await run(
     `INSERT INTO users (id, role, name, email, passwordHash, universityId, collegeId, departmentId, title)
      VALUES (?,?,?,?,?,?,?,?,?)`,
     id, role, name, String(email).toLowerCase(), bcrypt.hashSync("password", 8),
     uni?.id || null, collegeId || null, departmentId || null, title || null
   );
-  return { user: publicUser(findUserById(id)) };
+  return { user: publicUser(await findUserById(id)) };
 };
 
 // promote an existing department member to HOD (demotes the previous HOD to faculty)
-export const setDepartmentHod = (deptId, userId) => {
-  const dept = getDepartment(deptId);
-  const newHod = findUserById(userId);
+export const setDepartmentHod = async (deptId, userId) => {
+  const dept = await getDepartment(deptId);
+  const newHod = await findUserById(userId);
   if (!dept || !newHod) return null;
-  db.transaction(() => {
-    if (dept.hodId && dept.hodId !== userId) run("UPDATE users SET role='faculty' WHERE id=?", dept.hodId);
-    run("UPDATE users SET role='hod', departmentId=?, collegeId=? WHERE id=?", deptId, dept.collegeId, userId);
-    run("UPDATE departments SET hodId=? WHERE id=?", userId, deptId);
-  })();
+  await withTx(async (q) => {
+    if (dept.hodId && dept.hodId !== userId) await q("UPDATE users SET role='faculty' WHERE id=?", dept.hodId);
+    await q("UPDATE users SET role='hod', departmentId=?, collegeId=? WHERE id=?", deptId, dept.collegeId, userId);
+    await q("UPDATE departments SET hodId=? WHERE id=?", userId, deptId);
+  });
   return getDepartment(deptId);
 };
 
 // create a college principal account and set it as the college admin
-export const createCollegeAdmin = (collegeId, { name, email }) => {
-  const college = getCollege(collegeId);
+export const createCollegeAdmin = async (collegeId, { name, email }) => {
+  const college = await getCollege(collegeId);
   if (!college) return { error: "College not found" };
-  if (findUserByEmail(email)) return { error: "That email is already in use" };
-  const uni = getUniversity();
+  if (await findUserByEmail(email)) return { error: "That email is already in use" };
+  const uni = await getUniversity();
   const id = `user_${nanoid(6)}`;
-  db.transaction(() => {
-    run(`INSERT INTO users (id, role, name, email, passwordHash, universityId, collegeId) VALUES (?,?,?,?,?,?,?)`,
+  await withTx(async (q) => {
+    await q(`INSERT INTO users (id, role, name, email, passwordHash, universityId, collegeId) VALUES (?,?,?,?,?,?,?)`,
       id, "college", name, String(email).toLowerCase(), bcrypt.hashSync("password", 8), uni?.id || null, collegeId);
-    run("UPDATE colleges SET adminId=? WHERE id=?", id, collegeId);
-  })();
-  return { user: publicUser(findUserById(id)) };
+    await q("UPDATE colleges SET adminId=? WHERE id=?", id, collegeId);
+  });
+  return { user: publicUser(await findUserById(id)) };
 };
 
 export const getApplicationStatusByEmail = (email) =>
-  get("SELECT name, status, appliedAt, collegeId FROM applications WHERE email = ? COLLATE NOCASE ORDER BY appliedAt DESC LIMIT 1", email);
+  get("SELECT name, status, appliedAt, collegeId FROM applications WHERE lower(email) = lower(?) ORDER BY appliedAt DESC LIMIT 1", email);
 
 // ---- admissions (Phase E) ----
-export const createApplication = (data) => {
+export const createApplication = async (data) => {
   const id = `app_${nanoid(6)}`;
-  run("INSERT INTO applications (id, name, email, phone, collegeId, departmentId, status, appliedAt, documents) VALUES (?,?,?,?,?,?, 'pending', ?, ?)",
+  await run("INSERT INTO applications (id, name, email, phone, collegeId, departmentId, status, appliedAt, documents) VALUES (?,?,?,?,?,?, 'pending', ?, ?)",
     id, data.name, data.email, data.phone || null, data.collegeId, data.departmentId || null,
     new Date().toISOString().slice(0, 10), data.documents ? JSON.stringify(data.documents) : null);
   return get("SELECT * FROM applications WHERE id = ?", id);
@@ -578,47 +571,46 @@ export const createApplication = (data) => {
 
 const parseDocs = (a) => (a ? { ...a, documents: a.documents ? JSON.parse(a.documents) : [] } : a);
 
-export const listApplications = (scope) => {
+export const listApplications = async (scope) => {
   let where = "";
   const params = [];
   if (scope.role === "college") { where = "WHERE a.collegeId = ?"; params.push(scope.collegeId); }
-  return all(
+  return (await all(
     `SELECT a.*, c.name AS collegeName, d.name AS departmentName
      FROM applications a LEFT JOIN colleges c ON c.id = a.collegeId LEFT JOIN departments d ON d.id = a.departmentId
      ${where} ORDER BY (a.status='pending') DESC, a.appliedAt DESC`,
     ...params
-  ).map(parseDocs);
+  )).map(parseDocs);
 };
 
 export const getApplication = (id) => get("SELECT * FROM applications WHERE id = ?", id);
 
 // approve -> create a student user + welcome notification; returns the new user (sans hash)
-export const approveApplication = (id, { semester = 1 } = {}) => {
-  const app = getApplication(id);
+export const approveApplication = async (id, { semester = 1 } = {}) => {
+  const app = await getApplication(id);
   if (!app || app.status !== "pending") return null;
-  const college = getCollege(app.collegeId);
-  const dept = getDepartment(app.departmentId) || db.prepare("SELECT * FROM departments WHERE collegeId=? LIMIT 1").get(app.collegeId);
-  const count = get("SELECT COUNT(*) AS n FROM users WHERE role='student'").n + 1;
+  const college = await getCollege(app.collegeId);
+  const dept = (await getDepartment(app.departmentId)) || (await get("SELECT * FROM departments WHERE collegeId=? LIMIT 1", app.collegeId));
+  const count = (await get("SELECT COUNT(*)::int AS n FROM users WHERE role='student'")).n + 1;
   const userId = `user_${nanoid(6)}`;
   const rollNo = `${dept?.code || "GEN"}${(college?.code || "XX").slice(0, 2)}${String(count).padStart(3, "0")}`;
-  const tx = db.transaction(() => {
-    run(`INSERT INTO users (id, role, name, email, passwordHash, universityId, collegeId, departmentId, rollNo, semester, admissionYear)
+  await withTx(async (q) => {
+    await q(`INSERT INTO users (id, role, name, email, passwordHash, universityId, collegeId, departmentId, rollNo, semester, admissionYear)
          VALUES (?, 'student', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       userId, app.name, app.email.toLowerCase(), bcrypt.hashSync("password", 8),
       college?.universityId || null, app.collegeId, dept?.id || null, rollNo, semester, 2026);
-    run("UPDATE applications SET status='approved' WHERE id=?", id);
-    run("INSERT INTO notifications (id, userId, text, link, read, createdAt) VALUES (?,?,?,?,0,?)",
+    await q("UPDATE applications SET status='approved' WHERE id=?", id);
+    await q("INSERT INTO notifications (id, userId, text, link, read, createdAt) VALUES (?,?,?,?,0,?)",
       `ntf_${nanoid(8)}`, userId, `Welcome to ${college?.name || "CampusOS"}! Your admission is confirmed.`, "/student",
       new Date().toISOString().slice(0, 10));
   });
-  tx();
-  return { user: publicUser(findUserById(userId)), rollNo };
+  return { user: publicUser(await findUserById(userId)), rollNo };
 };
 
-export const rejectApplication = (id) => {
-  const app = getApplication(id);
+export const rejectApplication = async (id) => {
+  const app = await getApplication(id);
   if (!app || app.status !== "pending") return null;
-  run("UPDATE applications SET status='rejected' WHERE id=?", id);
+  await run("UPDATE applications SET status='rejected' WHERE id=?", id);
   return getApplication(id);
 };
 
@@ -628,9 +620,9 @@ export const listCourseAssignments = (courseId) =>
 
 export const getAssignment = (id) => get("SELECT * FROM assignments WHERE id = ?", id);
 
-export const createAssignment = (data) => {
+export const createAssignment = async (data) => {
   const id = `asg_${nanoid(6)}`;
-  run("INSERT INTO assignments (id, courseId, departmentId, facultyId, title, description, dueDate, maxPoints) VALUES (?,?,?,?,?,?,?,?)",
+  await run("INSERT INTO assignments (id, courseId, departmentId, facultyId, title, description, dueDate, maxPoints) VALUES (?,?,?,?,?,?,?,?)",
     id, data.courseId, data.departmentId || null, data.facultyId || null, data.title, data.description || null,
     data.dueDate || null, data.maxPoints || 100);
   return getAssignment(id);
@@ -645,10 +637,10 @@ export const listAssignmentSubmissions = (assignmentId) =>
     assignmentId
   );
 
-export const gradeSubmission = (id, { grade, feedback }) => {
-  const s = get("SELECT * FROM submissions WHERE id = ?", id);
+export const gradeSubmission = async (id, { grade, feedback }) => {
+  const s = await get("SELECT * FROM submissions WHERE id = ?", id);
   if (!s) return null;
-  run("UPDATE submissions SET grade=?, feedback=? WHERE id=?", grade, feedback ?? s.feedback, id);
+  await run("UPDATE submissions SET grade=?, feedback=? WHERE id=?", grade, feedback ?? s.feedback, id);
   return get("SELECT * FROM submissions WHERE id = ?", id);
 };
 
@@ -667,37 +659,37 @@ export const getStudentAssignments = (studentId) =>
     studentId, studentId
   );
 
-export const submitAssignment = (assignmentId, studentId, text, fileId = null) => {
+export const submitAssignment = async (assignmentId, studentId, text, fileId = null) => {
   const now = new Date().toISOString().slice(0, 10);
-  const existing = get("SELECT * FROM submissions WHERE assignmentId=? AND studentId=?", assignmentId, studentId);
+  const existing = await get("SELECT * FROM submissions WHERE assignmentId=? AND studentId=?", assignmentId, studentId);
   if (existing) {
-    run("UPDATE submissions SET text=?, submittedAt=?, fileId=COALESCE(?, fileId) WHERE id=?", text, now, fileId, existing.id);
+    await run("UPDATE submissions SET text=?, submittedAt=?, fileId=COALESCE(?, fileId) WHERE id=?", text, now, fileId, existing.id);
     return get("SELECT * FROM submissions WHERE id=?", existing.id);
   }
   const id = `sub_${nanoid(8)}`;
-  run("INSERT INTO submissions (id, assignmentId, studentId, text, submittedAt, fileId) VALUES (?,?,?,?,?,?)",
+  await run("INSERT INTO submissions (id, assignmentId, studentId, text, submittedAt, fileId) VALUES (?,?,?,?,?,?)",
     id, assignmentId, studentId, text, now, fileId);
   return get("SELECT * FROM submissions WHERE id=?", id);
 };
 
 // ---- files (uploads) ----
-export const createFileRecord = ({ ownerId, kind, originalName, storedName, mime, size }) => {
+export const createFileRecord = async ({ ownerId, kind, originalName, storedName, mime, size }) => {
   const id = `file_${nanoid(8)}`;
-  run("INSERT INTO files (id, ownerId, kind, originalName, storedName, mime, size, uploadedAt) VALUES (?,?,?,?,?,?,?,?)",
+  await run("INSERT INTO files (id, ownerId, kind, originalName, storedName, mime, size, uploadedAt) VALUES (?,?,?,?,?,?,?,?)",
     id, ownerId, kind, originalName, storedName, mime, size, new Date().toISOString());
   return get("SELECT * FROM files WHERE id = ?", id);
 };
 export const getFile = (id) => get("SELECT * FROM files WHERE id = ?", id);
-export const setUserAvatar = (userId, fileId) => {
-  run("UPDATE users SET avatarFileId = ? WHERE id = ?", fileId, userId);
-  return publicUser(findUserById(userId));
+export const setUserAvatar = async (userId, fileId) => {
+  await run("UPDATE users SET avatarFileId = ? WHERE id = ?", fileId, userId);
+  return publicUser(await findUserById(userId));
 };
 
-export const updateResult = (id, data) => {
-  const r = get("SELECT * FROM results WHERE id=?", id);
+export const updateResult = async (id, data) => {
+  const r = await get("SELECT * FROM results WHERE id=?", id);
   if (!r) return null;
   const points = { O: 10, "A+": 9, A: 8, "B+": 7, B: 6, C: 5, F: 0 };
   const grade = data.grade || r.grade;
-  run("UPDATE results SET grade=?, points=? WHERE id=?", grade, points[grade] ?? r.points, id);
+  await run("UPDATE results SET grade=?, points=? WHERE id=?", grade, points[grade] ?? r.points, id);
   return get("SELECT * FROM results WHERE id=?", id);
 };
