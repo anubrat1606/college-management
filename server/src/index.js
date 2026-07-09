@@ -16,6 +16,7 @@ async function main() {
   await seedIfEmpty();
 
   const app = express();
+  app.set("trust proxy", 1); // behind a single reverse proxy (Render/Fly) — correct client IP for rate limiting
   app.use(cors());
   app.use(express.json());
 

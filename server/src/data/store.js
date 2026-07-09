@@ -508,6 +508,24 @@ export const usersInScope = async ({ scope, collegeId, departmentId }) => {
 export const updatePassword = async (userId, newHash) =>
   (await run("UPDATE users SET passwordHash = ? WHERE id = ?", newHash, userId)).changes > 0;
 
+// ---- password reset tokens (auth hardening) ----
+export const createPasswordReset = async (userId) => {
+  const token = nanoid(40);
+  const now = Date.now();
+  await run("INSERT INTO password_resets (token, userId, expiresAt, createdAt) VALUES (?,?,?,?)",
+    token, userId, new Date(now + 30 * 60 * 1000).toISOString(), new Date(now).toISOString());
+  return token;
+};
+
+// returns the userId for a valid (unexpired) token, else null
+export const consumePasswordReset = async (token) => {
+  const row = await get("SELECT * FROM password_resets WHERE token = ?", token);
+  if (!row) return null;
+  await run("DELETE FROM password_resets WHERE token = ?", token); // single-use
+  if (new Date(row.expiresAt).getTime() < Date.now()) return null;
+  return row.userId;
+};
+
 export const updateProfile = async (userId, { name }) => {
   const u = await findUserById(userId);
   if (!u) return null;

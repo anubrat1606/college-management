@@ -270,6 +270,14 @@ CREATE TABLE IF NOT EXISTS activity_log (
   at TEXT
 );
 
+-- Password reset tokens (auth hardening)
+CREATE TABLE IF NOT EXISTS password_resets (
+  token TEXT PRIMARY KEY,
+  userId TEXT NOT NULL,
+  expiresAt TEXT NOT NULL,
+  createdAt TEXT
+);
+
 CREATE INDEX IF NOT EXISTS idx_users_role ON users(role);
 CREATE INDEX IF NOT EXISTS idx_users_college ON users(collegeId);
 CREATE INDEX IF NOT EXISTS idx_users_dept ON users(departmentId);

@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { authenticate } from "../middleware/auth.js";
 import { requireRole } from "../middleware/rbac.js";
+import { loginLimiter, resetLimiter, applyLimiter } from "../middleware/rateLimit.js";
 
 import * as auth from "../controllers/authController.js";
 import { dashboard } from "../controllers/dashboardController.js";
@@ -25,9 +26,11 @@ import * as notices from "../controllers/noticesController.js";
 const router = Router();
 
 // ---- public ----
-router.post("/auth/login", auth.login);
+router.post("/auth/login", loginLimiter, auth.login);
+router.post("/auth/forgot", resetLimiter, auth.forgot);
+router.post("/auth/reset", resetLimiter, auth.reset);
 router.get("/admissions/colleges", admissions.publicColleges);
-router.post("/admissions/apply", uploads.uploadDocuments, uploads.uploadErrors, admissions.apply);
+router.post("/admissions/apply", applyLimiter, uploads.uploadDocuments, uploads.uploadErrors, admissions.apply);
 router.get("/admissions/status", admissions.status);
 router.get("/public/avatar/:id", uploads.serveAvatar);
 

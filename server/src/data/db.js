@@ -23,7 +23,7 @@ const CAMEL = [
   "dueAt", "issuedAt", "returnedAt", "totalCopies", "availableCopies", "hodId", "adminId",
   "avatarFileId", "fileId", "ownerId", "originalName", "storedName", "uploadedAt", "createdAt",
   "actorId", "actorName", "startTime", "endTime", "userId", "userName", "fromDate", "toDate",
-  "decidedBy",
+  "decidedBy", "expiresAt",
   // query aliases
   "paymentId", "paymentRef", "studentName", "studentRoll", "collegeName", "departmentName",
   "courseTitle", "courseCode", "facultyName", "examName", "submissionId", "submissionText",

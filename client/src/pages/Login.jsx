@@ -24,6 +24,7 @@ export default function Login() {
   const [busy, setBusy] = useState(false);
   const [applyOpen, setApplyOpen] = useState(false);
   const [trackOpen, setTrackOpen] = useState(false);
+  const [forgotOpen, setForgotOpen] = useState(false);
 
   // redirect already-authenticated users to their home (in an effect, not during render)
   useEffect(() => {
@@ -118,6 +119,11 @@ export default function Login() {
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
             />
+            <div className="flex justify-end -mt-1.5">
+              <button type="button" onClick={() => setForgotOpen(true)} className="text-xs text-muted-fg transition-colors hover:text-foreground focus-ring rounded">
+                Forgot password?
+              </button>
+            </div>
             {error && (
               <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">
                 {error}
@@ -170,7 +176,66 @@ export default function Login() {
 
       <ApplyModal open={applyOpen} onClose={() => setApplyOpen(false)} />
       <TrackModal open={trackOpen} onClose={() => setTrackOpen(false)} />
+      <ForgotModal open={forgotOpen} onClose={() => setForgotOpen(false)} initialEmail={email} />
     </div>
+  );
+}
+
+function ForgotModal({ open, onClose, initialEmail }) {
+  const { push } = useToast();
+  const [email, setEmail] = useState(initialEmail || "");
+  const [busy, setBusy] = useState(false);
+  const [link, setLink] = useState(null);
+  const [sent, setSent] = useState(false);
+
+  useEffect(() => {
+    if (open) { setEmail(initialEmail || ""); setLink(null); setSent(false); }
+  }, [open, initialEmail]);
+
+  const submit = async () => {
+    setBusy(true);
+    try {
+      const r = await api.post("/auth/forgot", { email });
+      setSent(true);
+      if (r.data.resetLink) setLink(r.data.resetLink);
+    } catch (e) {
+      push(e.response?.data?.error || "Something went wrong", "destructive");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Reset your password"
+      footer={sent ? (
+        <Button onClick={onClose}>Done</Button>
+      ) : (
+        <>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button onClick={submit} disabled={busy || !email}>{busy ? "Sending…" : "Send reset link"}</Button>
+        </>
+      )}
+    >
+      {sent ? (
+        <div className="space-y-3">
+          <p className="text-sm text-muted-fg">If an account exists for <span className="font-medium text-foreground">{email}</span>, a reset link has been created (valid 30 minutes).</p>
+          {link && (
+            <div className="space-y-2 rounded-lg border border-border bg-muted/40 p-3">
+              <p className="text-xs text-muted-fg">No email provider is wired in this demo, so use the link directly:</p>
+              <Link to={link} onClick={onClose} className="mono block break-all text-sm text-primary underline">{link}</Link>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <p className="text-sm text-muted-fg">Enter your account email and we'll send a link to reset your password.</p>
+          <Field label="Email" id="fpEmail" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@campus.edu" />
+        </div>
+      )}
+    </Modal>
   );
 }
 

@@ -9,6 +9,7 @@ import { useAuth, HOME_BY_ROLE } from "./context/AuthContext.jsx";
 const Landing = lazy(() => import("./pages/landing/Landing.jsx"));
 
 import Login from "./pages/Login.jsx";
+import ResetPassword from "./pages/ResetPassword.jsx";
 import DashboardHome from "./pages/DashboardHome.jsx";
 
 // University
@@ -60,6 +61,7 @@ export default function App() {
     <ToastProvider>
       <Routes>
         <Route path="/login" element={<Login />} />
+        <Route path="/reset" element={<ResetPassword />} />
         <Route
           path="/"
           element={
